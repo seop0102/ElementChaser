@@ -7,10 +7,10 @@ using UnityEngine.SceneManagement;
 public class PlayerAttack : NetworkBehaviour
 {
     [Header("공격 설정")]
-    [SerializeField] private float attackRange = 2f;
+    [SerializeField] private float attackRange = 4f;
     [SerializeField, Range(0f, 360f)]
-    private float attackAngle = 100f;
-    [SerializeField] private float attackCooldown = 1f;
+    private float attackAngle = 120f;
+    [SerializeField] private float attackCooldown = 0.5f;
     [SerializeField] private int attackDamage = 1;
 
     [Header("공격 사운드")]
@@ -81,11 +81,6 @@ public class PlayerAttack : NetworkBehaviour
 
         // 공격 애니메이션은 기존 방식 유지
         RpcPlayAttackAnimation();
-        // 공격한 술래에게 공격음 재생
-        if (connectionToClient != null)
-        {
-            TargetPlayAttackSound(connectionToClient);
-        }
 
         Vector3 origin = transform.position;
         Vector3 forward = transform.forward;
@@ -162,16 +157,18 @@ public class PlayerAttack : NetworkBehaviour
                 continue;
 
             hitCount++;
+            // 공격 성공 시 술래에게 공격음 재생
+            if (hitCount == 1 && connectionToClient != null)
+            {
+                TargetPlayAttackSound(connectionToClient);
+            }
 
-            // 맞은 천사에게만 공격음 재생
+            // 맞은 천사에게도 공격음 재생
             if (identity.connectionToClient != null &&
                 identity.connectionToClient != connectionToClient)
             {
-                TargetPlayAttackSound(
-                    identity.connectionToClient
-                );
+                TargetPlayAttackSound(identity.connectionToClient);
             }
-
 
             Debug.Log(
                 $"[공격 성공] {name} → {target.name}, " +
