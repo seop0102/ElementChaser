@@ -119,7 +119,15 @@ else
             return;
 
         if (SceneManager.GetActiveScene().name != "GameScene")
+            return; 
+        // 네트워크 종료 실패 시 커서 잠금 해제 유지
+        if (SteamLobbyManager.Instance != null &&
+            SteamLobbyManager.Instance.IsShutdownFailed)
+        {
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
             return;
+        }
 
         GameStateManager gameState = GameStateManager.Instance;
 

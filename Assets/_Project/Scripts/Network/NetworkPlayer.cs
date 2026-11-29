@@ -110,6 +110,7 @@ public class NetworkPlayer : NetworkBehaviour
             return;
         }
 
+        bool firstRegistration = _steamId == 0;
         _steamId = steamId;
         _steamName = steamName;
 
@@ -118,6 +119,17 @@ public class NetworkPlayer : NetworkBehaviour
             connectionToClient == NetworkServer.localConnection;
 
         RpcRefreshLobby();
+        TargetConfirmLobbyJoined(connectionToClient);
+        if (firstRegistration && !_isLobbyHost)
+            (NetworkManager.singleton as ElementNetworkManager)?.BroadcastLobbyNotice(
+                $"{_steamName}님이 입장했습니다.", connectionToClient);
+    }
+
+    [TargetRpc]
+    private void TargetConfirmLobbyJoined(NetworkConnectionToClient target)
+    {
+        if (isLocalPlayer)
+            SteamLobbyManager.Instance?.MarkLobbyJoinCompleted();
     }
 
     private void OnSteamNameChanged(

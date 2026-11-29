@@ -21,4 +21,9 @@ public class GameReturnNotice : MonoBehaviour
 
         Debug.Log("[UI] 플레이어 이탈 안내 표시");
     }
+    public void CloseNotice()
+    {
+        if (_noticePanel != null)
+            _noticePanel.SetActive(false);
+    }
 }
