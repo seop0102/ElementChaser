@@ -16,7 +16,7 @@ MonoBehaviour:
   - First: 0
     Second: 0
     Third: 0
-    Weight: 1
+    Weight: 3
   - First: 0
     Second: 0
     Third: 1
@@ -56,7 +56,7 @@ MonoBehaviour:
   - First: 1
     Second: 1
     Third: 1
-    Weight: 1
+    Weight: 3
   - First: 1
     Second: 1
     Third: 2
@@ -80,7 +80,7 @@ MonoBehaviour:
   - First: 2
     Second: 2
     Third: 2
-    Weight: 1
+    Weight: 3
   - First: 2
     Second: 2
     Third: 3
@@ -92,4 +92,4 @@ MonoBehaviour:
   - First: 3
     Second: 3
     Third: 3
-    Weight: 1
+    Weight: 3
