@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Linq;
 using Mirror;
 using TMPro;
@@ -11,6 +12,40 @@ public class LobbyUI : MonoBehaviour
 
     [SerializeField] private TMP_Text _playerCountText;
     [SerializeField] private Button _startGameButton;
+
+    [SerializeField] private GameObject _lobbyNoticePanel;
+    [SerializeField] private TMP_Text _lobbyNoticeText;
+    private Coroutine _lobbyNoticeCoroutine;
+
+    public void OnClickInvite()
+    {
+        SteamLobbyManager.Instance?.InviteFriends();
+    }
+
+    public void ShowLobbyNotice(string message)
+    {
+        if (!isActiveAndEnabled || _lobbyNoticePanel == null || _lobbyNoticeText == null) return;
+        CloseLobbyNotice();
+        _lobbyNoticeText.text = message;
+        _lobbyNoticePanel.SetActive(true);
+        _lobbyNoticeCoroutine = StartCoroutine(LobbyNoticeRoutine());
+    }
+
+    private IEnumerator LobbyNoticeRoutine()
+    {
+        yield return new WaitForSecondsRealtime(3f);
+        _lobbyNoticeCoroutine = null;
+        if (_lobbyNoticePanel != null) _lobbyNoticePanel.SetActive(false);
+    }
+
+    public void CloseLobbyNotice()
+    {
+        if (_lobbyNoticeCoroutine != null) StopCoroutine(_lobbyNoticeCoroutine);
+        _lobbyNoticeCoroutine = null;
+        if (_lobbyNoticePanel != null) _lobbyNoticePanel.SetActive(false);
+    }
+
+    private void OnDisable() => CloseLobbyNotice();
 
     public void OnClickStartGame()
     {
@@ -116,6 +151,7 @@ public class LobbyUI : MonoBehaviour
     }
     private void Awake()
     {
+        if (_lobbyNoticePanel != null) _lobbyNoticePanel.SetActive(false);
         if (_startGameButton == null)
         {
             Debug.LogError("[LobbyUI] StartGameButton 연결 안 됨!");

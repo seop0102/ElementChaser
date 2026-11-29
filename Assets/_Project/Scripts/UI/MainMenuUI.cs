@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 using System.Collections;
+using TMPro;
 
 public class MainMenuUI : MonoBehaviour
 {
@@ -9,7 +10,8 @@ public class MainMenuUI : MonoBehaviour
     [SerializeField] private GameObject _settingPanel;
     [SerializeField] private Button _createRoomButton;
     [SerializeField] private GameObject _hostDisconnectedPanel;
-
+    [SerializeField] private TMP_Text _disconnectNoticeText;
+    
     private Coroutine _hostNoticeCoroutine;
 
     private void Awake()
@@ -116,21 +118,7 @@ public class MainMenuUI : MonoBehaviour
     }
     public void ShowHostDisconnectedNotice()
     {
-        ShowMainMenu();
-
-        if (_hostDisconnectedPanel == null)
-        {
-            Debug.LogError("[MainMenuUI] 안내 패널 연결 안 됨");
-            return;
-        }
-
-        if (_hostNoticeCoroutine != null)
-        {
-            StopCoroutine(_hostNoticeCoroutine);
-        }
-
-        _hostNoticeCoroutine =
-            StartCoroutine(HostDisconnectedNoticeRoutine());
+        ShowConnectionNotice("호스트가 로비를 종료했습니다.");
     }
 
     private IEnumerator HostDisconnectedNoticeRoutine()
@@ -141,5 +129,33 @@ public class MainMenuUI : MonoBehaviour
 
         _hostDisconnectedPanel.SetActive(false);
         _hostNoticeCoroutine = null;
+    }
+    public void CloseHostDisconnectedNotice()
+    {
+        if (_hostNoticeCoroutine != null)
+        {
+            StopCoroutine(_hostNoticeCoroutine);
+            _hostNoticeCoroutine = null;
+        }
+
+        if (_hostDisconnectedPanel != null)
+            _hostDisconnectedPanel.SetActive(false);
+    }
+    public void ShowConnectionNotice(string message)
+    {
+        if (_hostDisconnectedPanel == null)
+            return;
+
+        if (_hostNoticeCoroutine != null)
+        {
+            StopCoroutine(_hostNoticeCoroutine);
+            _hostNoticeCoroutine = null;
+        }
+
+        if (_disconnectNoticeText != null)
+            _disconnectNoticeText.text = message;
+
+        _hostNoticeCoroutine =
+            StartCoroutine(HostDisconnectedNoticeRoutine());
     }
 }

@@ -2513,9 +2513,10 @@ MonoBehaviour:
   timerNormalColor: {r: 1, g: 1, b: 1, a: 1}
   timerWarningColor: {r: 1, g: 0, b: 0, a: 1}
   timerWarningSeconds: 10
-  runnerColor: {r: 1, g: 0.51886785, b: 0.51886785, a: 1}
-  chaserColor: {r: 0.2985047, g: 0.8113208, b: 0.46944332, a: 1}
-  jailColor: {r: 0.306707, g: 0.30833212, b: 0.3132075, a: 1}
+  runnerColor: {r: 0.29803923, g: 0.8117647, b: 0.47058824, a: 1}
+  chaserColor: {r: 1, g: 0.5176471, b: 0.5176471, a: 1}
+  jailColor: {r: 0.4188679, g: 0.4188679, b: 0.4188679, a: 1}
+  deadColor: {r: 0, g: 0, b: 0, a: 1}
   waitingColor: {r: 0, g: 0, b: 0, a: 1}
 --- !u!1 &702188469
 GameObject:
@@ -3785,7 +3786,7 @@ AudioSource:
   m_GameObject: {fileID: 1072308828}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
+  OutputAudioMixerGroup: {fileID: 6579892056929292099, guid: d5edd9362db5a4b4fafab78ca52b2c7c, type: 2}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 8300000, guid: 51c3419acf49d244b9a376a7046f9b9f, type: 3}
   m_PlayOnAwake: 0
@@ -5472,7 +5473,7 @@ AudioSource:
   m_GameObject: {fileID: 1381019893}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
+  OutputAudioMixerGroup: {fileID: -6344362505867655180, guid: d5edd9362db5a4b4fafab78ca52b2c7c, type: 2}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 8300000, guid: 9e7c22589b5599447b44d35a8a502393, type: 3}
   m_PlayOnAwake: 0

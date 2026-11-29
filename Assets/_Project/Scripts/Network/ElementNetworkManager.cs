@@ -1,4 +1,3 @@
-
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -574,8 +573,32 @@ private IEnumerator WatchGameStartup()
 
         gameState.StartGameSequence();
     }
+    public struct LobbyNoticeMessage : NetworkMessage
+    {
+        public string message;
+    }
+
+    private void OnLobbyNoticeReceived(LobbyNoticeMessage message)
+    {
+        if (SceneManager.GetActiveScene().name != "MainMenu") return;
+        var ui = FindFirstObjectByType<LobbyUI>(FindObjectsInactive.Include);
+        if (ui != null && ui.isActiveAndEnabled) ui.ShowLobbyNotice(message.message);
+    }
+
+    public void BroadcastLobbyNotice(string message, NetworkConnectionToClient excludedConnection = null)
+    {
+        if (!NetworkServer.active || SceneManager.GetActiveScene().name != "MainMenu" ||
+            isShuttingDown || returningToLobby || gameStartRequested) return;
+        foreach (var conn in NetworkServer.connections.Values.ToArray())
+        {
+            if (conn == null || conn == excludedConnection || !conn.isReady || conn.identity == null) continue;
+            conn.Send(new LobbyNoticeMessage { message = message });
+        }
+    }
+
     public override void OnStartClient()
     {
+        NetworkClient.RegisterHandler<LobbyNoticeMessage>(OnLobbyNoticeReceived);
         NetworkClient.RegisterHandler<LobbyCountMessage>(
             OnLobbyCountReceived
         );
@@ -597,6 +620,8 @@ private IEnumerator WatchGameStartup()
     public override void OnServerConnect(
         NetworkConnectionToClient conn)
     {
+        Debug.Log($"[Network] 접속 주소: {conn.address}, ConnectionId={conn.connectionId}");
+
         bool isGameScene =
             SceneManager.GetActiveScene().name != "MainMenu";
 
@@ -619,6 +644,29 @@ private IEnumerator WatchGameStartup()
 
         base.OnServerConnect(conn);
     }
+    public void DisconnectDepartedLobbyMember(ulong steamId)
+    {
+        if (!NetworkServer.active || isShuttingDown || returningToLobby ||
+            gameStartRequested || steamId == 0 ||
+            SceneManager.GetActiveScene().name != "MainMenu")
+            return;
+
+        string targetAddress = steamId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var matches = NetworkServer.connections.Values.Where(conn =>
+            conn != null && conn != NetworkServer.localConnection &&
+            string.Equals(conn.address, targetAddress, System.StringComparison.Ordinal)).ToArray();
+
+        // 주소가 일치하지 않거나 중복되면 기존 Transport 종료 처리에 맡김.
+        if (matches.Length != 1)
+        {
+            Debug.Log($"[Network] 이탈 멤버 연결 정리 생략: {steamId}, Matches={matches.Length}");
+            return;
+        }
+
+        Debug.Log($"[Network] Steam 로비 이탈 연결 정리: {steamId}");
+        matches[0].Disconnect();
+    }
+
     public override void OnServerAddPlayer(
         NetworkConnectionToClient conn)
     {
@@ -724,6 +772,7 @@ private IEnumerator WatchGameStartup()
     public override void OnServerDisconnect(
         NetworkConnectionToClient conn)
     {
+        string departedPlayerName = conn.identity != null ? conn.identity.GetComponent<NetworkPlayer>()?.SteamName : null;
         bool wasInGame =
             SceneManager.GetActiveScene().name == "GameScene";
 
@@ -752,6 +801,8 @@ private IEnumerator WatchGameStartup()
             spawnedPlayers.Remove(conn.identity.netId);
         }
         base.OnServerDisconnect(conn);
+        if (!string.IsNullOrWhiteSpace(departedPlayerName))
+            BroadcastLobbyNotice($"{departedPlayerName}님이 퇴장했습니다.", conn);
         if (shouldCancelVoting)
         {
             returningToLobby = true;
@@ -882,7 +933,10 @@ private IEnumerator WatchGameStartup()
             SteamLobbyManager.Instance;
 
         if (lobby != null)
+        {
+            lobby.NotifyGameInterrupted();
             lobby.LeaveLobby();
+        }
         else
             StopHost();
     }

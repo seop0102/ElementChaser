@@ -1,4 +1,3 @@
-
 using Mirror;
 using Steamworks;
 using UnityEngine;
@@ -25,7 +24,11 @@ public class SteamLobbyManager : MonoBehaviour
 
     [SerializeField] private MainMenuUI _mainMenuUI;
     [SerializeField] private LobbyUI _lobbyUI;
+    private bool _shutdownFailed = false;
 
+    [SerializeField]
+    private GameObject _shutdownFailedPanel;
+    
     private readonly List<CallResult<LobbyCreated_t>>
         _createRequests = new();
 
@@ -37,16 +40,22 @@ public class SteamLobbyManager : MonoBehaviour
     private Callback<GameLobbyJoinRequested_t>
         _gameLobbyJoinRequested;
 
+    private Callback<LobbyChatUpdate_t> _lobbyChatUpdate;
+
     private CSteamID _currentLobbyId;
     public LobbyConnectionState CurrentState { get; private set; }
         = LobbyConnectionState.Idle;
     private bool _returningToLobby = false;
     private bool _pendingHostDisconnectNotice;
+    private string _pendingNoticeMessage;
+    private bool _hasJoinedLobby;
+    private Coroutine _joinCompletionRoutine;
     private bool _leaveRoutineRunning;
     private bool _gameInterruptedNoticeReceived;
-
+    private bool _callbacksReady = false;
+    private bool _commandLineJoinChecked = false;
     private CSteamID _pendingJoinLobbyId = CSteamID.Nil;
-
+    public bool IsShutdownFailed => _shutdownFailed;
     private Coroutine _stateTimeoutRoutine;
     private Coroutine _hostLookupRoutine;
     public bool ShouldShowLobby =>
@@ -81,6 +90,10 @@ public class SteamLobbyManager : MonoBehaviour
 
         Instance = this;
         DontDestroyOnLoad(gameObject);
+        if (_shutdownFailedPanel != null)
+        {
+            _shutdownFailedPanel.SetActive(false);
+        }
     }
 
     private void OnEnable()
@@ -98,7 +111,6 @@ public class SteamLobbyManager : MonoBehaviour
     {
         StartCoroutine(InitializeSteamCallbacks());
     }
-    private bool _callbacksReady = false;
     private IEnumerator InitializeSteamCallbacks()
     {
         float timeout = Time.realtimeSinceStartup + 20f;
@@ -125,9 +137,29 @@ public class SteamLobbyManager : MonoBehaviour
                 OnGameLobbyJoinRequested
             );
 
+        _lobbyChatUpdate = Callback<LobbyChatUpdate_t>.Create(OnLobbyChatUpdate);
+
         _callbacksReady = true;
 
         Debug.Log("[SteamLobby] 로비 콜백 등록 완료");
+
+        float deadline = Time.realtimeSinceStartup + 10f;
+
+        while (NetworkManager.singleton == null &&
+               Time.realtimeSinceStartup < deadline)
+        {
+            yield return null;
+        }
+
+        if (NetworkManager.singleton == null)
+        {
+            Debug.LogError("[SteamLobby] NetworkManager 초기화 실패");
+            yield break;
+        }
+
+        yield return null;
+
+        TryJoinFromCommandLine();
     }
 
 
@@ -170,7 +202,8 @@ public class SteamLobbyManager : MonoBehaviour
             );
         }
 
-        if (_pendingHostDisconnectNotice &&
+        if ((_pendingHostDisconnectNotice ||
+             !string.IsNullOrEmpty(_pendingNoticeMessage)) &&
             CurrentState == LobbyConnectionState.Idle)
         {
             ShowMainMenuIfLoaded();
@@ -188,6 +221,9 @@ public class SteamLobbyManager : MonoBehaviour
 
         CurrentState = LobbyConnectionState.Connected;
         CancelStateTimeout();
+        CancelJoinCompletionWatch();
+        if (!_hasJoinedLobby)
+            _joinCompletionRoutine = StartCoroutine(WatchJoinCompletion());
 
         Debug.Log("[SteamLobby] Mirror 연결 완료");
 
@@ -263,17 +299,35 @@ public class SteamLobbyManager : MonoBehaviour
                 {
                     RequestStop();
                 }
-                else if (retryCount == 4)
+                else
                 {
                     Debug.LogError(
                         "[SteamLobby] 네트워크 종료 실패. 게임 재실행 필요"
                     );
+
+                    _shutdownFailed = true;
+                    _leaveRoutineRunning = false;
+
+                    ShowShutdownFailedNotice();
+
+                    yield break;
                 }
             }
 
             yield return null;
-        }
+        } 
+        // 뒤늦게 Mirror가 정상 종료된 경우 복구
+        if (_shutdownFailed)
+        {
+            _shutdownFailed = false;
 
+            if (_shutdownFailedPanel != null)
+            {
+                _shutdownFailedPanel.SetActive(false);
+            }
+
+            Debug.Log("[SteamLobby] 네트워크 종료 지연 후 복구 완료");
+        }
         ClearSteamLobby();
 
         _returningToLobby = false;
@@ -297,6 +351,11 @@ public class SteamLobbyManager : MonoBehaviour
     
     public void CreateLobby()
     {
+        if (_shutdownFailed)
+        {
+            Debug.LogWarning("[SteamLobby] 네트워크 종료 실패 상태");
+            return;
+        }
         if (!SteamManager.Initialized || !_callbacksReady)
         {
             Debug.LogWarning("[SteamLobby] Steam 또는 콜백 초기화 미완료");
@@ -329,6 +388,8 @@ public class SteamLobbyManager : MonoBehaviour
 
         _gameInterruptedNoticeReceived = false;
         _pendingHostDisconnectNotice = false;
+        _pendingNoticeMessage = null;
+        _hasJoinedLobby = false;
 
         CurrentState = LobbyConnectionState.Creating;
         _mainMenuUI.SetCreateRoomInteractable(false);
@@ -390,6 +451,11 @@ public class SteamLobbyManager : MonoBehaviour
 
     public void InviteFriends()
     {
+        if (_shutdownFailed)
+        {
+            Debug.LogWarning("[SteamLobby] 네트워크 종료 실패 상태");
+            return;
+        }
         if (!SteamManager.Initialized)
         {
             Debug.LogWarning("[SteamLobby] Steam 초기화 미완료");
@@ -539,13 +605,31 @@ public class SteamLobbyManager : MonoBehaviour
                 SteamMatchmaking.LeaveLobby(enteredLobbyId);
                 return;
             }
-        if (callback.m_EChatRoomEnterResponse !=
-            (uint)EChatRoomEnterResponse.k_EChatRoomEnterResponseSuccess)
-        {
-            Debug.LogWarning("[SteamLobby] Steam 로비 입장 실패");
-            CancelFailedJoin();
-            return;
-        }
+            if (callback.m_EChatRoomEnterResponse !=
+                (uint)EChatRoomEnterResponse.k_EChatRoomEnterResponseSuccess)
+            {
+                EChatRoomEnterResponse response =
+                    (EChatRoomEnterResponse)callback.m_EChatRoomEnterResponse;
+
+                string message = response switch
+                {
+                    EChatRoomEnterResponse.k_EChatRoomEnterResponseFull
+                        => "방의 정원이 초과되었습니다.",
+
+                    EChatRoomEnterResponse.k_EChatRoomEnterResponseDoesntExist
+                        => "이미 종료된 방입니다.",
+
+                    EChatRoomEnterResponse.k_EChatRoomEnterResponseNotAllowed
+                        => "현재 입장할 수 없는 방입니다.",
+
+                    _ => "방에 입장할 수 없습니다."
+                };
+
+                Debug.LogWarning($"[SteamLobby] 입장 실패: {response}");
+
+                CancelFailedJoin(message);
+                return;
+            }
         _currentLobbyId = new CSteamID(callback.m_ulSteamIDLobby);
         _pendingJoinLobbyId = CSteamID.Nil;
         // 자신이 방을 만든 호스트라면 클라이언트로 접속하지 않음
@@ -594,7 +678,7 @@ private IEnumerator ConnectToLobbyHostWhenReady(CSteamID lobbyId)
             Debug.LogWarning("[SteamLobby] 종료된 방");
 
             _hostLookupRoutine = null;
-            CancelFailedJoin();
+            CancelFailedJoin("이미 종료된 방입니다.");
             yield break;
         }
 
@@ -605,7 +689,15 @@ private IEnumerator ConnectToLobbyHostWhenReady(CSteamID lobbyId)
 
         CSteamID lobbyOwner =
             SteamMatchmaking.GetLobbyOwner(lobbyId);
+        if (SteamMatchmaking.GetLobbyData(
+                lobbyId, "GameStarted") == "1")
+        {
+            _hostLookupRoutine = null;
 
+            CancelFailedJoin("이미 게임이 시작되었습니다.");
+
+            yield break;
+        }
         // 호스트 주소와 로비 소유자가 준비되었는지 확인
         if (!string.IsNullOrWhiteSpace(hostAddress) &&
             lobbyOwner.IsValid())
@@ -617,7 +709,7 @@ private IEnumerator ConnectToLobbyHostWhenReady(CSteamID lobbyId)
                 );
 
                 _hostLookupRoutine = null;
-                CancelFailedJoin();
+                CancelFailedJoin("호스트에 연결할 수 없습니다.");
                 yield break;
             }
 
@@ -628,7 +720,7 @@ private IEnumerator ConnectToLobbyHostWhenReady(CSteamID lobbyId)
                 Debug.LogError("[SteamLobby] NetworkManager 없음");
 
                 _hostLookupRoutine = null;
-                CancelFailedJoin();
+                CancelFailedJoin("네트워크 연결에 실패했습니다.");
                 yield break;
             }
 
@@ -639,7 +731,7 @@ private IEnumerator ConnectToLobbyHostWhenReady(CSteamID lobbyId)
                 );
 
                 _hostLookupRoutine = null;
-                CancelFailedJoin();
+                CancelFailedJoin("이전 네트워크 연결이 남아 있습니다.");
                 yield break;
             }
 
@@ -668,15 +760,32 @@ private IEnumerator ConnectToLobbyHostWhenReady(CSteamID lobbyId)
             "[SteamLobby] 호스트 정보 준비 12초 초과"
         );
 
-        CancelFailedJoin();
+        CancelFailedJoin("호스트 연결 시간이 초과되었습니다.");
     }
 }
 
     
-    private void OnGameLobbyJoinRequested(
-        GameLobbyJoinRequested_t callback)
+private void OnGameLobbyJoinRequested(
+    GameLobbyJoinRequested_t callback)
+{
+    RequestJoinLobby(callback.m_steamIDLobby);
+}
+
+private void RequestJoinLobby(CSteamID lobbyId)
+{
+    if (_shutdownFailed)
+        return;
+
+    if (!SteamManager.Initialized || !_callbacksReady)
+        return;
+
+    if (!lobbyId.IsValid())
     {
-        if (CurrentState != LobbyConnectionState.Idle)
+        Debug.LogWarning("[SteamLobby] 잘못된 로비 ID");
+        return;
+    }
+
+    if (CurrentState != LobbyConnectionState.Idle)
         {
             Debug.LogWarning(
                 $"[SteamLobby] 초대 수락 불가: {CurrentState}"
@@ -691,8 +800,12 @@ private IEnumerator ConnectToLobbyHostWhenReady(CSteamID lobbyId)
             );
             return;
         }
+        _pendingNoticeMessage = null;
+        _pendingHostDisconnectNotice = false;
+        _gameInterruptedNoticeReceived = false;
+        _hasJoinedLobby = false;
 
-        _pendingJoinLobbyId = callback.m_steamIDLobby;
+        _pendingJoinLobbyId = lobbyId;
         CurrentState = LobbyConnectionState.Joining;
 
         _mainMenuUI?.SetCreateRoomInteractable(false);
@@ -748,7 +861,42 @@ private IEnumerator ConnectToLobbyHostWhenReady(CSteamID lobbyId)
             SteamMatchmaking.JoinLobby(target)
         );
     }
+private void TryJoinFromCommandLine()
+{
+    if (_commandLineJoinChecked)
+        return;
 
+    if (!SteamManager.Initialized ||
+        !_callbacksReady ||
+        NetworkManager.singleton == null)
+        return;
+
+    _commandLineJoinChecked = true;
+
+    string[] args =
+        System.Environment.GetCommandLineArgs();
+
+    for (int i = 0; i < args.Length - 1; i++)
+    {
+        if (args[i] != "+connect_lobby")
+            continue;
+
+        if (ulong.TryParse(args[i + 1], out ulong id))
+        {
+            Debug.Log(
+                $"[SteamLobby] 실행 인자로 초대 수락: {id}"
+            );
+
+            RequestJoinLobby(new CSteamID(id));
+        }
+        else
+        {
+            Debug.LogWarning("[SteamLobby] 잘못된 실행 인자");
+        }
+
+        return;
+    }
+}
     private void LeaveStaleLobby(CSteamID lobbyId)
     {
         if (!SteamManager.Initialized)
@@ -771,6 +919,39 @@ private IEnumerator ConnectToLobbyHostWhenReady(CSteamID lobbyId)
             $"[SteamLobby] 이전 요청 로비 정리: {lobbyId}"
         );
     }
+    private void OnLobbyChatUpdate(LobbyChatUpdate_t callback)
+    {
+        if (_shutdownFailed || !SteamManager.Initialized ||
+            !NetworkServer.active || CurrentState != LobbyConnectionState.Hosting ||
+            SceneManager.GetActiveScene().name != "MainMenu" ||
+            !_currentLobbyId.IsValid() ||
+            callback.m_ulSteamIDLobby != _currentLobbyId.m_SteamID)
+            return;
+
+        uint departedMask = (uint)(EChatMemberStateChange.k_EChatMemberStateChangeLeft |
+            EChatMemberStateChange.k_EChatMemberStateChangeDisconnected |
+            EChatMemberStateChange.k_EChatMemberStateChangeKicked |
+            EChatMemberStateChange.k_EChatMemberStateChangeBanned);
+
+        if ((callback.m_rgfChatMemberStateChange & departedMask) == 0)
+            return;
+
+        ulong steamId = callback.m_ulSteamIDUserChanged;
+        if (steamId == 0 || steamId == SteamUser.GetSteamID().m_SteamID)
+            return;
+
+        // 이미 다시 입장한 멤버는 정리하지 않음.
+        int count = SteamMatchmaking.GetNumLobbyMembers(_currentLobbyId);
+        for (int i = 0; i < count; i++)
+        {
+            if (SteamMatchmaking.GetLobbyMemberByIndex(_currentLobbyId, i).m_SteamID == steamId)
+                return;
+        }
+
+        Debug.Log($"[SteamLobby] 로비 멤버 이탈 감지: {steamId}");
+        (NetworkManager.singleton as ElementNetworkManager)?.DisconnectDepartedLobbyMember(steamId);
+    }
+
     private void ClearSteamLobby()
     {
         if (!_currentLobbyId.IsValid())
@@ -826,11 +1007,15 @@ private IEnumerator ConnectToLobbyHostWhenReady(CSteamID lobbyId)
             NetworkServer.active ||
             CurrentState == LobbyConnectionState.Hosting;
 
+        bool failedBeforeJoin = unexpectedDisconnect && !wasHost && !_hasJoinedLobby &&
+            (CurrentState == LobbyConnectionState.Joining || CurrentState == LobbyConnectionState.Connected);
+        string previousScene = SceneManager.GetActiveScene().name;
         CurrentState = LobbyConnectionState.Leaving;
 
         ++_requestVersion;
 
         CancelStateTimeout();
+        CancelJoinCompletionWatch();
 
         if (_hostLookupRoutine != null)
         {
@@ -838,9 +1023,18 @@ private IEnumerator ConnectToLobbyHostWhenReady(CSteamID lobbyId)
             _hostLookupRoutine = null;
         }
         
-        _pendingHostDisconnectNotice =
-            unexpectedDisconnect &&
-            !_gameInterruptedNoticeReceived;
+        _pendingHostDisconnectNotice = false;
+        if (string.IsNullOrEmpty(_pendingNoticeMessage))
+        {
+            if (_gameInterruptedNoticeReceived || (unexpectedDisconnect &&
+                (previousScene == "GameScene" || previousScene == "ChooseMap")))
+                _pendingNoticeMessage = "플레이어가 이탈하여 메인 메뉴로 돌아왔습니다.";
+            else if (failedBeforeJoin)
+                _pendingNoticeMessage = "방에 입장할 수 없습니다.";
+            else if (unexpectedDisconnect)
+                _pendingNoticeMessage = wasHost ? "네트워크 연결이 종료되었습니다." : "호스트와의 연결이 종료되었습니다.";
+        }
+        _hasJoinedLobby = false;
 
         _gameInterruptedNoticeReceived = false;
         _returningToLobby = false;
@@ -920,16 +1114,29 @@ private IEnumerator ConnectToLobbyHostWhenReady(CSteamID lobbyId)
             !IsMirrorRunning()
         );
 
-        if (_pendingHostDisconnectNotice &&
-            CurrentState == LobbyConnectionState.Idle)
+        if (CurrentState != LobbyConnectionState.Idle)
+            return;
+
+        if (!string.IsNullOrEmpty(_pendingNoticeMessage))
+        {
+            string message = _pendingNoticeMessage;
+
+            _pendingNoticeMessage = null;
+            _pendingHostDisconnectNotice = false;
+
+            _mainMenuUI.ShowConnectionNotice(message);
+        }
+        else if (_pendingHostDisconnectNotice)
         {
             _pendingHostDisconnectNotice = false;
+
             _mainMenuUI.ShowHostDisconnectedNotice();
         }
     }
     public void NotifyGameInterrupted()
     {
         _gameInterruptedNoticeReceived = true;
+        _pendingNoticeMessage = "플레이어가 이탈하여 메인 메뉴로 돌아왔습니다.";
     }
 
     public void LockLobby()
@@ -937,6 +1144,12 @@ private IEnumerator ConnectToLobbyHostWhenReady(CSteamID lobbyId)
         if (!NetworkServer.active ||
             !_currentLobbyId.IsValid())
             return;
+
+        SteamMatchmaking.SetLobbyData(
+            _currentLobbyId,
+            "GameStarted",
+            "1"
+        );
 
         SteamMatchmaking.SetLobbyJoinable(
             _currentLobbyId,
@@ -951,6 +1164,7 @@ private IEnumerator ConnectToLobbyHostWhenReady(CSteamID lobbyId)
         _callbacksReady = false;
 
         _gameLobbyJoinRequested?.Dispose();
+        _lobbyChatUpdate?.Dispose();
 
         foreach (var request in _createRequests)
         {
@@ -977,10 +1191,12 @@ private IEnumerator ConnectToLobbyHostWhenReady(CSteamID lobbyId)
             _lobbyUI?.RefreshLobby();
         }
     }
-    private void CancelFailedJoin()
+    private void CancelFailedJoin(
+        string message = "방에 입장할 수 없습니다.")
     {
-        Debug.LogWarning("[SteamLobby] 접속 실패");
+        Debug.LogWarning($"[SteamLobby] 접속 실패: {message}");
 
+        _pendingNoticeMessage = message;
         _pendingHostDisconnectNotice = false;
         _gameInterruptedNoticeReceived = false;
 
@@ -989,6 +1205,30 @@ private IEnumerator ConnectToLobbyHostWhenReady(CSteamID lobbyId)
             requestStop: true
         );
     }
+    public void MarkLobbyJoinCompleted()
+    {
+        if (_shutdownFailed || (CurrentState != LobbyConnectionState.Joining &&
+            CurrentState != LobbyConnectionState.Connected && CurrentState != LobbyConnectionState.Hosting))
+            return;
+        _hasJoinedLobby = true;
+        CancelJoinCompletionWatch();
+    }
+
+    private IEnumerator WatchJoinCompletion()
+    {
+        yield return new WaitForSecondsRealtime(50f);
+        _joinCompletionRoutine = null;
+        if (CurrentState == LobbyConnectionState.Connected && !_hasJoinedLobby)
+            CancelFailedJoin("플레이어 정보 등록 시간이 초과되었습니다.");
+    }
+
+    private void CancelJoinCompletionWatch()
+    {
+        if (_joinCompletionRoutine == null) return;
+        StopCoroutine(_joinCompletionRoutine);
+        _joinCompletionRoutine = null;
+    }
+
     private void StartStateTimeout(LobbyConnectionState state)
     {
         CancelStateTimeout();
@@ -1023,6 +1263,18 @@ private IEnumerator ConnectToLobbyHostWhenReady(CSteamID lobbyId)
             $"[SteamLobby] {state} 상태 타임아웃"
         );
 
+        if (state == LobbyConnectionState.Joining)
+        {
+            CancelFailedJoin("방 입장 시간이 초과되었습니다.");
+            yield break;
+        }
+
+        if (state == LobbyConnectionState.Creating)
+        {
+            _pendingNoticeMessage =
+                "방 생성 시간이 초과되었습니다.";
+        }
+
         BeginLeave(
             unexpectedDisconnect: false,
             requestStop: true
@@ -1044,5 +1296,26 @@ private IEnumerator ConnectToLobbyHostWhenReady(CSteamID lobbyId)
         }
 
         LeaveLobby();
+    }
+    private void ShowShutdownFailedNotice()
+    {
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+
+        if (_shutdownFailedPanel != null)
+        {
+            _shutdownFailedPanel.SetActive(true);
+        }
+        else
+        {
+            Debug.LogError(
+                "[SteamLobby] 종료 실패 안내 패널 연결 안 됨"
+            );
+        }
+    }
+
+    public void QuitAfterShutdownFailure()
+    {
+        Application.Quit();
     }
 }
