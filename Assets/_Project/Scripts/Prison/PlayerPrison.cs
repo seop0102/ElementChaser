@@ -207,7 +207,7 @@ public class PlayerPrison : NetworkBehaviour
         );
     }
 
-    private NetworkPrison GetCurrentPrison()
+    public NetworkPrison GetCurrentPrison()
     {
         if (!IsJailed)
             return null;
