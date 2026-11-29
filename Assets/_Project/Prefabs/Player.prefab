@@ -501,7 +501,7 @@ Transform:
   m_GameObject: {fileID: 3624668164022982455}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.677, z: 0.263}
+  m_LocalPosition: {x: 0, y: 1.233, z: 0.263}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -913,7 +913,7 @@ Transform:
   m_GameObject: {fileID: 4836393175870464308}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: -1, z: 0}
+  m_LocalPosition: {x: 0, y: -0.5, z: 0}
   m_LocalScale: {x: 1.8, y: 1.8, z: 1.8}
   m_ConstrainProportionsScale: 1
   m_Children:
@@ -1753,7 +1753,7 @@ CharacterController:
   m_StepOffset: 0.3
   m_SkinWidth: 0.08
   m_MinMoveDistance: 0.001
-  m_Center: {x: 0, y: 0, z: 0}
+  m_Center: {x: 0, y: 1, z: 0}
 --- !u!114 &4399547052005000202
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1806,7 +1806,13 @@ MonoBehaviour:
   maxHealth: 4
   hitAudioSource: {fileID: 1752868791381356961}
   hitSound: {fileID: 8300000, guid: 65cb6ec71cfcc1d42b8f928f55451f30, type: 3}
-  characterModel: {fileID: 0}
+  characterModel: {fileID: 5212214343731624846}
+  deathHideObjects:
+  - {fileID: 2546237692721867965}
+  - {fileID: 4836393175870464308}
+  - {fileID: 7081482911517571264}
+  - {fileID: 2617093943300278865}
+  - {fileID: 9064858271135522242}
   deathGroundOffset: 0
 --- !u!114 &-357022022834773702
 MonoBehaviour:
@@ -1823,9 +1829,9 @@ MonoBehaviour:
   syncDirection: 0
   syncMode: 0
   syncInterval: 0
-  attackRange: 2
-  attackAngle: 100
-  attackCooldown: 1
+  attackRange: 4
+  attackAngle: 110
+  attackCooldown: 0.5
   attackDamage: 1
   attackAudioSource: {fileID: 8564541719723139734}
   attackSound: {fileID: 8300000, guid: b6bd235a129dc9142aafeb9cb8d765ff, type: 3}
@@ -2730,7 +2736,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 1.09}
+  m_AnchoredPosition: {x: 0, y: 2.202}
   m_SizeDelta: {x: 200, y: 50}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!223 &3402919092353529226
@@ -2890,6 +2896,11 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: c87dc692346fc3d408fd889ac14872b6, type: 3}
+--- !u!1 &2546237692721867965 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: c87dc692346fc3d408fd889ac14872b6, type: 3}
+  m_PrefabInstance: {fileID: 3429320009047380460}
+  m_PrefabAsset: {fileID: 0}
 --- !u!4 &2890709650298500615 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: c87dc692346fc3d408fd889ac14872b6, type: 3}
