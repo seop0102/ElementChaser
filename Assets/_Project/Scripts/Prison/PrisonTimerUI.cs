@@ -1,7 +1,9 @@
+using Mirror;
 using TMPro;
 using UnityEngine;
 
 // 감옥 위 월드 공간에 남은 시간을 표시한다.
+[DefaultExecutionOrder(1000)]
 [RequireComponent(typeof(NetworkPrison))]
 public class PrisonTimerUI : MonoBehaviour
 {
@@ -71,8 +73,7 @@ public class PrisonTimerUI : MonoBehaviour
             return;
         }
 
-        if (viewCamera == null)
-            viewCamera = Camera.main;
+        viewCamera = FindLocalViewCamera();
 
         if (viewCamera == null)
         {
@@ -140,5 +141,28 @@ public class PrisonTimerUI : MonoBehaviour
             : normalColor;
 
         timerCanvas.enabled = true;
+    }
+
+    private Camera FindLocalViewCamera()
+    {
+        // 각 컴퓨터에서 자기 플레이어의 카메라를 사용한다.
+        NetworkIdentity localPlayer = NetworkClient.localPlayer;
+
+        if (localPlayer == null)
+            return null;
+
+        Camera[] cameras =
+            localPlayer.GetComponentsInChildren<Camera>(true);
+
+        foreach (Camera camera in cameras)
+        {
+            if (camera.isActiveAndEnabled &&
+                camera.targetTexture == null)
+            {
+                return camera;
+            }
+        }
+
+        return null;
     }
 }
