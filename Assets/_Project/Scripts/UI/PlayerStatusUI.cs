@@ -9,6 +9,13 @@ public class PlayerStatusUI : MonoBehaviour
     [SerializeField] private Image[] playerBackgrounds;
     [SerializeField] private TMP_Text[] playerNames;
 
+    [Header("Prison Timers")]
+    [SerializeField] private TMP_Text[] prisonTimers;
+
+    [SerializeField] private Color timerNormalColor = Color.white;
+    [SerializeField] private Color timerWarningColor = Color.red;
+    [SerializeField] private float timerWarningSeconds = 10f;
+
     [Header("Role Colors")]
     [SerializeField] private Color runnerColor =
         new Color32(195, 73, 73, 255);
@@ -45,6 +52,15 @@ public class PlayerStatusUI : MonoBehaviour
             Image background = playerBackgrounds[i];
             TMP_Text nameText = playerNames[i];
 
+            TMP_Text timerText = prisonTimers != null && i < prisonTimers.Length ? prisonTimers[i] : null;
+
+            // 감금 상태인 경우에만 아래에서 다시 표시한다.
+            if (timerText != null)
+            {
+                timerText.text = "";
+                timerText.gameObject.SetActive(false);
+            }
+
             if (background == null || nameText == null)
                 continue;
 
@@ -75,6 +91,34 @@ public class PlayerStatusUI : MonoBehaviour
             if (roleSync.IsJailed)
             {
                 background.color = jailColor;
+
+                PlayerPrison playerPrison =
+                    player.GetComponent<PlayerPrison>();
+
+                NetworkPrison prison = playerPrison != null
+                    ? playerPrison.GetCurrentPrison()
+                    : null;
+
+                GameStateManager game = GameStateManager.Instance;
+
+                // 감옥 위 타이머와 동일하게 착지 후부터 표시한다.
+                if (timerText != null &&
+                    prison != null &&
+                    !prison.IsDropping &&
+                    game != null &&
+                    game.CurrentPhase == GamePhase.Playing)
+                {
+                    double remaining = prison.RemainingTime;
+
+                    timerText.text =
+                        Mathf.CeilToInt((float)remaining).ToString();
+
+                    timerText.color = remaining <= timerWarningSeconds
+                        ? timerWarningColor
+                        : timerNormalColor;
+
+                    timerText.gameObject.SetActive(true);
+                }
             }
             else if (roleSync.IsChaser)
             {
