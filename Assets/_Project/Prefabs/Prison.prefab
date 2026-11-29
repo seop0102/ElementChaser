@@ -106,12 +106,12 @@ MonoBehaviour:
   timerCanvas: {fileID: 7981187747754017865}
   timerPanel: {fileID: 4471584966287154394}
   timeText: {fileID: 7293273894703799011}
-  heightOffset: 1.5
+  heightOffset: 3
   warningSeconds: 10
   normalColor: {r: 1, g: 1, b: 1, a: 1}
   warningColor: {r: 1, g: 0, b: 0, a: 1}
   referenceDistance: 10
-  referenceScale: 0.01
+  referenceScale: 0.03
 --- !u!1 &2629925666178165028
 GameObject:
   m_ObjectHideFlags: 0
