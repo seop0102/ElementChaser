@@ -177,7 +177,6 @@ public class PlayerRoleSync : NetworkBehaviour
 
         if (devilHorns != null)
             devilHorns.gameObject.SetActive(IsChaser);
-
         // 2. 술래 모델 크기
         if (characterModel != null)
         {
