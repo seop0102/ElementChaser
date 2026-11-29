@@ -10,6 +10,8 @@ public class PlayerHealth : NetworkBehaviour
     [SerializeField] private AudioClip hitSound;
     [Header("Death Ground Alignment")]
     [SerializeField] private Transform characterModel;
+    [Header("사망 시 숨길 외형")]
+    [SerializeField] private GameObject[] deathHideObjects;
     [SerializeField] private float deathGroundOffset = 0f;
 
     // 무적 종료 시각은 서버에서만 판정한다.
@@ -81,6 +83,12 @@ private void TargetPlayHitEffect(
         // 최초 접속 시에도 사망 상태 적용
         ApplyDeathState();
     }
+    public override void OnStartLocalPlayer()
+        {
+            base.OnStartLocalPlayer();
+
+            ApplyDeathState();
+        }
 
     [Server]
     public void TakeDamage(int damage)
@@ -123,16 +131,19 @@ private void TargetPlayHitEffect(
             $"[피격] {name} 체력 {oldHealth} → {currentHealth}"
         );
 
-        
-    RpcPlayHitAnimation();
-    RpcPlayHitFlash(); // 추가!
+        RpcPlayHitAnimation();
+        RpcPlayHitFlash();
 
-    if (connectionToClient != null)
-        TargetPlayHitEffect(connectionToClient);
-        RpcPlayHitSound();
+        if (connectionToClient != null)
+        {
+            // 피격 UI: 맞은 본인만
+            TargetPlayHitEffect(connectionToClient);
 
+            // 피격음: 맞은 본인만
+            TargetPlayHitSound(connectionToClient);
+        }
 
-            if (currentHealth == 0)
+        if (currentHealth == 0)
             {
                 // 즉시 사망시키지 않고 감금 상태로 전환한다.
                 prison.ServerEnterPrison();
@@ -163,20 +174,23 @@ private void TargetPlayHitEffect(
 
 private void ApplyDeathState()
 {
-    // 기존 사망 시 모델 위치 처리 유지
+    
+    // 기존 모델 위치 복원
     if (characterModel != null)
     {
-        if (isDead)
+        characterModel.localPosition = originalModelLocalPosition;
+    }
+
+    // 사망 시 외형 숨김
+    if (isDead)
+    {
+        foreach (GameObject obj in deathHideObjects)
         {
-            Vector3 position = originalModelLocalPosition;
-            position.y += deathGroundOffset;
-            characterModel.localPosition = position;
-        }
-        else
-        {
-            characterModel.localPosition = originalModelLocalPosition;
+            if (obj != null)
+                obj.SetActive(false);
         }
     }
+
 
     if (!isLocalPlayer)
     return;
@@ -278,12 +292,15 @@ private void RpcPlayHitFlash()
         currentHealth = Mathf.Clamp(2, 1, maxHealth);
         invincibleUntil = NetworkTime.time + 2d;
     }
-    [ClientRpc]
-private void RpcPlayHitSound()
-{
-    if (hitAudioSource == null || hitSound == null)
-        return;
 
-    hitAudioSource.PlayOneShot(hitSound);
-}
+        [TargetRpc]
+        private void TargetPlayHitSound(
+            NetworkConnectionToClient target)
+        {
+            if (hitAudioSource == null || hitSound == null)
+                return;
+
+            hitAudioSource.PlayOneShot(hitSound);
+        }
+
 }
