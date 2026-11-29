@@ -272,7 +272,11 @@ bool isSprinting =
     (Keyboard.current.leftShiftKey.isPressed ||
      Keyboard.current.rightShiftKey.isPressed);
 
-if (isSprinting && input.sqrMagnitude > 0.01f)
+// 술래는 Shift 달리기 불가능
+if (isSprinting &&
+    input.sqrMagnitude > 0.01f &&
+    roleSync != null &&
+    roleSync.IsRunner)
 {
     currentSpeed *= sprintMultiplier;
 }
