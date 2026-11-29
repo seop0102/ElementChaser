@@ -27,6 +27,26 @@ public class PlayerPrisonRescue : NetworkBehaviour
     private double lastHoldTime;
     private uint startDamageVersion;
 
+    // 로컬 플레이어에게만 표시할 UI 상태.
+    private NetworkPrison uiTarget;
+    private double localRescueStartTime = -1d;
+    private float localRescueDuration;
+    private double uiHiddenUntil;
+
+    // 취소 직후 들어오는 이전 입력 패킷을 서버에서도 막는다.
+    private double serverRetryTime;
+
+    public NetworkPrison UITarget => uiTarget;
+
+    public bool IsShowingProgress =>
+        localTargetId != 0 && localRescueStartTime >= 0d;
+
+    public float UIProgress => IsShowingProgress
+        ? Mathf.Clamp01(
+            (float)((NetworkTime.time - localRescueStartTime)
+                    / Mathf.Max(0.1f, localRescueDuration)))
+        : 0f;
+
     private void Awake()
     {
         health = GetComponent<PlayerHealth>();
@@ -65,33 +85,47 @@ public class PlayerPrisonRescue : NetworkBehaviour
             !CanRescue())
         {
             StopLocalRescue();
+            uiTarget = null;
+            return;
+        }
+
+        // 취소·완료·실패 후 0.5초 동안 안내를 숨긴다.
+        if (NetworkTime.time < uiHiddenUntil)
+        {
+            uiTarget = null;
             return;
         }
 
         var key = keyboard[rescueKey];
 
-        if (!key.isPressed)
+        if (localTargetId != 0)
         {
-            StopLocalRescue();
-            return;
+            // 구조 중에는 처음 선택한 감옥을 계속 대상으로 삼는다.
+            if (!key.isPressed ||
+                uiTarget == null ||
+                uiTarget.IsDropping ||
+                uiTarget.RemainingTime <= 0d ||
+                uiTarget.GetInteractionDistance(transform.position)
+                    > rescueRange)
+            {
+                StopLocalRescue();
+                return;
+            }
         }
-
-        // 누르기 시작한 순간 가장 가까운 감옥을 선택한다.
-        if (key.wasPressedThisFrame)
+        else
         {
-            NetworkPrison nearest = FindNearestPrison();
+            uiTarget = FindNearestPrison();
 
-            localTargetId = nearest != null
-                ? nearest.netId
-                : 0;
+            // 안내가 보여도 R을 새로 눌러야 구조를 시작한다.
+            if (uiTarget == null || !key.wasPressedThisFrame)
+                return;
 
+            localTargetId = uiTarget.netId;
+            localRescueStartTime = -1d;
             nextSendTime = 0d;
         }
 
-        if (localTargetId == 0)
-            return;
-
-        // 키를 계속 누르고 있다는 신호를 초당 10번 전송한다.
+        // 서버에 키를 계속 누르고 있음을 알린다.
         if (NetworkTime.time >= nextSendTime)
         {
             nextSendTime = NetworkTime.time + 0.1d;
@@ -138,13 +172,45 @@ public class PlayerPrisonRescue : NetworkBehaviour
         if (localTargetId == 0)
             return;
 
-        localTargetId = 0;
+        HideLocalRescueUI();
         CmdStopRescue();
+    }
+
+    private void HideLocalRescueUI()
+    {
+        localTargetId = 0;
+        localRescueStartTime = -1d;
+        uiTarget = null;
+        uiHiddenUntil = NetworkTime.time + 0.5d;
+    }
+
+    // 서버가 구조를 시작한 시간을 구조자에게 알려준다.
+    [TargetRpc]
+    private void TargetRescueStarted(
+        double startTime,
+        float duration)
+    {
+        // 이미 키를 놓아서 취소했다면 늦게 도착한 응답은 무시한다.
+        if (localTargetId == 0)
+            return;
+
+        localRescueStartTime = startTime;
+        localRescueDuration = duration;
+    }
+
+    // 완료·거리 이탈·피격·입력 중단 시 구조자의 UI를 숨긴다.
+    [TargetRpc]
+    private void TargetRescueEnded()
+    {
+        HideLocalRescueUI();
     }
 
     [Command]
     private void CmdHoldRescue(uint prisonId)
     {
+        if (NetworkTime.time < serverRetryTime)
+            return;
+
         // 클라이언트가 보낸 대상과 거리를 서버에서도 검사한다.
         if (!NetworkServer.spawned.TryGetValue(
                 prisonId, out NetworkIdentity identity))
@@ -167,6 +233,8 @@ public class PlayerPrisonRescue : NetworkBehaviour
             serverTarget = target;
             rescueStartTime = NetworkTime.time;
             startDamageVersion = health.DamageVersion;
+
+            TargetRescueStarted(rescueStartTime, rescueDuration);
         }
 
         lastHoldTime = NetworkTime.time;
@@ -214,9 +282,17 @@ public class PlayerPrisonRescue : NetworkBehaviour
 
     private void ResetServerRescue()
     {
+        bool hadTarget = serverTarget != null;
+
         serverTarget = null;
         rescueStartTime = 0d;
         lastHoldTime = 0d;
         startDamageVersion = 0;
+
+        if (hadTarget)
+        {
+            serverRetryTime = NetworkTime.time + 0.5d;
+            TargetRescueEnded();
+        }
     }
 }
