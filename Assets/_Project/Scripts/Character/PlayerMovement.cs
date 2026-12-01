@@ -266,11 +266,22 @@ if (roleSync != null && roleSync.IsChaser)
     currentSpeed *= chaserSpeedMultiplier;
 }
 
-// Shift를 누르고 있으면 달리기
+
+// 천사만 Shift 달리기 가능
 bool isSprinting =
     Keyboard.current != null &&
     (Keyboard.current.leftShiftKey.isPressed ||
-     Keyboard.current.rightShiftKey.isPressed);
+     Keyboard.current.rightShiftKey.isPressed) &&
+    input.sqrMagnitude > 0.01f &&
+    roleSync != null &&
+    roleSync.IsRunner;
+
+// 실제 달리기 상태일 때만 속도 증가
+if (isSprinting)
+{
+    currentSpeed *= sprintMultiplier;
+}
+
 
 // 술래는 Shift 달리기 불가능
 if (isSprinting &&
@@ -314,18 +325,24 @@ if (isSprinting &&
             direction = moveX + moveZ;
         }
 
-        // 실제 이동 가능 여부와 관계없이
-        // WASD 입력이 있으면 Run 애니메이션 유지
+        
         bool isTryingToMove = input.sqrMagnitude > 0.01f;
 
         if (animationSync != null)
         {
             animationSync.SetMoving(isTryingToMove);
+
+            // Shift 달리기 시 Run 애니메이션 2배속
+            animationSync.SetSprinting(isSprinting);
         }
         else if (animator != null)
         {
-            animator.SetFloat("Speed", isTryingToMove ? 1f : 0f);
+            animator.SetFloat(
+                "Speed",
+                isTryingToMove ? 1f : 0f
+            );
         }
+
 
         if(controller.isGrounded && verticalVelocity < 0f)
     verticalVelocity = -2f;
