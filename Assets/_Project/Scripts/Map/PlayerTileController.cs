@@ -91,22 +91,27 @@ public class PlayerTileController : NetworkBehaviour
         // 타일에 대응하는 상쇄 원소 결정
         ElementType costElement = GetCounterElement(element);
 
+        // 타일 등급에 따른 소모량 결정
+        int requiredPoints = currentTile.RequiredPoints;
+
         // 서버에 상쇄 원소 포인트 차감 요청
-        CmdRequestSpendElementPoints(costElement);
+        CmdRequestSpendElementPoints(costElement, requiredPoints);
 
     }
 
     [Command]
-    private void CmdRequestSpendElementPoints(ElementType element)
+    private void CmdRequestSpendElementPoints(ElementType element, int amount)
     {
         if (inventory == null)
             return;
 
-        bool success = inventory.TrySpendElementPoints(element, 1);
+        amount = Mathf.Clamp(amount, 1, 2);
+
+        bool success = inventory.TrySpendElementPoints(element, amount);
 
         if (success)
         {
-            Debug.Log($"[Server] {element} 포인트 1 차감 성공");
+            Debug.Log($"[Server] {element} 포인트 {amount} 차감 성공");
         }
         else
         {
@@ -162,8 +167,8 @@ public class PlayerTileController : NetworkBehaviour
         // 인벤토리가 없거나 포인트가 부족하면 이동 차단
         if (inventory == null)
             return false;
-
-        return inventory.GetElementPoints(costElement) >= 1;
+        int requiredPoints = targetTile.RequiredPoints;
+        return inventory.GetElementPoints(costElement) >= requiredPoints;
     }
 
     // 특정 위치 아래에 있는 타일 감지

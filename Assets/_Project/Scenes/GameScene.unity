@@ -26,7 +26,7 @@ RenderSettings:
   m_AmbientIntensity: 1
   m_AmbientMode: 0
   m_SubtractiveShadowColor: {r: 0.42, g: 0.478, b: 0.627, a: 1}
-  m_SkyboxMaterial: {fileID: 2100000, guid: 5223e2bcc275a154a85a1090878ca381, type: 2}
+  m_SkyboxMaterial: {fileID: 2100000, guid: 4ef2c8d4586f0db4c83d6ce84f951a39, type: 2}
   m_HaloStrength: 0.5
   m_FlareStrength: 1
   m_FlareFadeSpeed: 3
@@ -4361,10 +4361,10 @@ RectTransform:
   - {fileID: 2049386676}
   m_Father: {fileID: 1829716695}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 511, y: -188}
-  m_SizeDelta: {x: -1146.3245, y: -462.8011}
+  m_AnchorMin: {x: 1, y: 0}
+  m_AnchorMax: {x: 1, y: 0}
+  m_AnchoredPosition: {x: -209, y: 171}
+  m_SizeDelta: {x: 293.67554, y: 415.1989}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &740211016
 MonoBehaviour:
@@ -8260,6 +8260,15 @@ MonoBehaviour:
   fireTile: {fileID: -3015340114636148379, guid: 8b358ccb4a077114a8b3fe3c943ce939, type: 3}
   grassTile: {fileID: 6266230432002689522, guid: f674637eb1dca734c831fcb13f2f6eb3, type: 3}
   windTile: {fileID: 3556974142482860544, guid: 8e4991bb6565405439910b009a1190d0, type: 3}
+  enhancedWaterTile: {fileID: -6277585525410305174, guid: 6f9d81e01e2e8fb47bc3589d37e26cd1, type: 3}
+  enhancedFireTile: {fileID: -3015340114636148379, guid: 306156739ef85b445acc4906e1677631, type: 3}
+  enhancedGrassTile: {fileID: 6266230432002689522, guid: 12166e7cb2baf9d4ebc574ed9a9b717c, type: 3}
+  enhancedWindTile: {fileID: 3556974142482860544, guid: 8fd1142b24ea2fe43b2438bbacca10f5, type: 3}
+  warningTilePrefabs:
+  - {fileID: -6277585525410305174, guid: dfea97c61fc2e9a4a9bf4e840fb7ed85, type: 3}
+  - {fileID: -3015340114636148379, guid: 8b358ccb4a077114a8b3fe3c943ce939, type: 3}
+  - {fileID: 6266230432002689522, guid: f674637eb1dca734c831fcb13f2f6eb3, type: 3}
+  - {fileID: 3556974142482860544, guid: 8e4991bb6565405439910b009a1190d0, type: 3}
   squareBackground: {fileID: 2103430931}
   triangleBackground: {fileID: 919340059}
   circleBackground: {fileID: 62213503}
