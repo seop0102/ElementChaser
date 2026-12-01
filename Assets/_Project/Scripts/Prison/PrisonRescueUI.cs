@@ -1,38 +1,47 @@
 using UnityEngine;
 using UnityEngine.UI;
 
+[DefaultExecutionOrder(1000)]
 [RequireComponent(typeof(PlayerPrisonRescue))]
 public class PrisonRescueUI : MonoBehaviour
 {
     [Header("UI 연결")]
     [SerializeField] private Canvas rescueCanvas;
+    [SerializeField] private RectTransform rescuePanel;
     [SerializeField] private Image progressImage;
 
-    [Header("감옥 앞 표시 위치")]
-    [SerializeField] private float frontOffset = 0.25f;
-    [SerializeField] private float displayHeight = 1.2f;
+    [Header("화면 표시")]
+    [SerializeField]
+    private Vector2 screenOffset =
+        new Vector2(0f, -70f);
 
-    [Header("화면에서 보이는 크기")]
-    [SerializeField] private float referenceScale = 0.01f;
-    [SerializeField] private float referenceDistance = 10f;
+    [SerializeField, Min(0.1f)]
+    private float uiScale = 0.65f;
 
     private PlayerPrisonRescue rescue;
     private Camera viewCamera;
+    private readonly Plane[] viewPlanes = new Plane[6];
 
     private void Awake()
     {
         rescue = GetComponent<PlayerPrisonRescue>();
 
-        if (rescueCanvas == null || progressImage == null)
+        if (rescueCanvas == null ||
+            rescuePanel == null ||
+            progressImage == null)
         {
             Debug.LogError(
-                "PrisonRescueUI: Canvas와 Progress Image를 연결해 주세요.",
+                "PrisonRescueUI: UI 참조를 모두 연결해 주세요.",
                 this);
+
+            if (rescueCanvas != null)
+                rescueCanvas.enabled = false;
+
             enabled = false;
             return;
         }
 
-        rescueCanvas.renderMode = RenderMode.WorldSpace;
+        rescueCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
         rescueCanvas.enabled = false;
 
         progressImage.type = Image.Type.Filled;
@@ -44,17 +53,22 @@ public class PrisonRescueUI : MonoBehaviour
 
     private void LateUpdate()
     {
+        // 이 컴퓨터의 로컬 플레이어에게만 표시한다.
+        if (!rescue.isLocalPlayer)
+        {
+            rescueCanvas.enabled = false;
+            return;
+        }
+
         NetworkPrison target = rescue.UITarget;
 
-        // 다른 플레이어의 안내 UI는 내 화면에 표시하지 않는다.
-        if (!rescue.isLocalPlayer || target == null)
+        if (target == null)
         {
             rescueCanvas.enabled = false;
             return;
         }
 
-        if (viewCamera == null)
-            viewCamera = Camera.main;
+        viewCamera = FindLocalCamera();
 
         if (viewCamera == null)
         {
@@ -62,74 +76,55 @@ public class PrisonRescueUI : MonoBehaviour
             return;
         }
 
-        // 카메라 쪽 감옥 면을 '앞'으로 삼는다.
-        Vector3 towardCamera =
-            viewCamera.transform.position - target.GroundPosition;
+        // 가까운 감옥이 화면의 시야 범위에 있는지 검사한다.
+        Bounds cageBounds = new Bounds(
+            target.GroundPosition
+                + Vector3.up * (target.CageSize.y * 0.5f),
+            target.CageSize);
 
-        towardCamera.y = 0f;
+        GeometryUtility.CalculateFrustumPlanes(
+            viewCamera, viewPlanes);
 
-        if (towardCamera.sqrMagnitude < 0.001f)
-            towardCamera = Vector3.back;
-
-        towardCamera.Normalize();
-
-        Vector3 halfSize = target.CageSize * 0.5f;
-
-        // 사각형 감옥의 카메라 방향 외곽까지 거리.
-        float xDistance = Mathf.Abs(towardCamera.x) > 0.001f
-            ? halfSize.x / Mathf.Abs(towardCamera.x)
-            : float.PositiveInfinity;
-
-        float zDistance = Mathf.Abs(towardCamera.z) > 0.001f
-            ? halfSize.z / Mathf.Abs(towardCamera.z)
-            : float.PositiveInfinity;
-
-        float edgeDistance = Mathf.Min(xDistance, zDistance);
-
-        Vector3 position = target.GroundPosition
-            + towardCamera * (edgeDistance + frontOffset)
-            + Vector3.up * displayHeight;
-
-        float depth = Vector3.Dot(
-            position - viewCamera.transform.position,
-            viewCamera.transform.forward);
-
-        if (depth <= 0f)
+        if (!GeometryUtility.TestPlanesAABB(
+                viewPlanes, cageBounds))
         {
             rescueCanvas.enabled = false;
             return;
         }
 
-        Transform canvasTransform = rescueCanvas.transform;
-        canvasTransform.position = position;
-        canvasTransform.rotation = viewCamera.transform.rotation;
+        // 감옥 위치와 관계없이 화면 중앙 근처에 배치한다.
+        rescuePanel.anchorMin = new Vector2(0.5f, 0.5f);
+        rescuePanel.anchorMax = new Vector2(0.5f, 0.5f);
+        rescuePanel.pivot = new Vector2(0.5f, 0.5f);
 
-        float scale;
+        rescuePanel.anchoredPosition3D =
+            new Vector3(screenOffset.x, screenOffset.y, 0f);
 
-        if (viewCamera.orthographic)
-        {
-            scale = referenceScale
-                * (viewCamera.orthographicSize / 5f);
-        }
-        else
-        {
-            float fovRatio =
-                Mathf.Tan(viewCamera.fieldOfView
-                    * 0.5f * Mathf.Deg2Rad)
-                / Mathf.Tan(30f * Mathf.Deg2Rad);
-
-            scale = referenceScale
-                * (depth / referenceDistance)
-                * fovRatio;
-        }
-
-        canvasTransform.localScale = Vector3.one * scale;
+        rescuePanel.localRotation = Quaternion.identity;
+        rescuePanel.localScale = Vector3.one * uiScale;
 
         progressImage.gameObject.SetActive(
             rescue.IsShowingProgress);
 
         progressImage.fillAmount = rescue.UIProgress;
         rescueCanvas.enabled = true;
+    }
+
+    private Camera FindLocalCamera()
+    {
+        Camera[] cameras =
+            GetComponentsInChildren<Camera>(true);
+
+        foreach (Camera camera in cameras)
+        {
+            if (camera.isActiveAndEnabled &&
+                camera.targetTexture == null)
+            {
+                return camera;
+            }
+        }
+
+        return null;
     }
 
     private void OnDisable()
