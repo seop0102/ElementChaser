@@ -5475,7 +5475,7 @@ AudioSource:
   serializedVersion: 4
   OutputAudioMixerGroup: {fileID: -6344362505867655180, guid: d5edd9362db5a4b4fafab78ca52b2c7c, type: 2}
   m_audioClip: {fileID: 0}
-  m_Resource: {fileID: 8300000, guid: 9e7c22589b5599447b44d35a8a502393, type: 3}
+  m_Resource: {fileID: 8300000, guid: bb4a0e800cf02ec4cb4985f09ac768fc, type: 3}
   m_PlayOnAwake: 0
   m_Volume: 0.407
   m_Pitch: 1
@@ -6499,8 +6499,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::HitEffectUI
   hitImage: {fileID: 1553290197}
   angelSprite: {fileID: -963189365524950448, guid: 48422ab80b7f0eb459698ad0b1377d70, type: 3}
-  devilSprite: {fileID: 5040801483017622195, guid: aba8921e704183b499d8992a3fec7087, type: 3}
-  flashDuration: 0.3
+  devilSprite: {fileID: 5567585666299122692, guid: 9a716cff4ec0acb43af75736fbbdcc18, type: 3}
+  flashDuration: 1
 --- !u!1 &1560843309
 GameObject:
   m_ObjectHideFlags: 0
@@ -7106,6 +7106,7 @@ RectTransform:
   m_LocalScale: {x: 0, y: 0, z: 0}
   m_ConstrainProportionsScale: 0
   m_Children:
+  - {fileID: 1553290196}
   - {fileID: 2033130002}
   - {fileID: 677536221}
   - {fileID: 391705230}
@@ -7116,7 +7117,6 @@ RectTransform:
   - {fileID: 1451230422}
   - {fileID: 1116212292}
   - {fileID: 1185781381}
-  - {fileID: 1553290196}
   - {fileID: 1090383794}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
