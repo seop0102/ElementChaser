@@ -102,6 +102,7 @@ else
             // 게임 종료 시에는 커서를 표시
             bool shouldLock =
                 enableFPS &&
+                !EscapeMenuUI.IsMenuOpen &&
                 GameStateManager.Instance != null &&
                 GameStateManager.Instance.CurrentPhase != GamePhase.Finished;
 
@@ -129,6 +130,14 @@ else
             return;
         }
 
+        // 메뉴가 열려 있으면 커서 잠금 및 카메라 회전 방지
+        if (EscapeMenuUI.IsMenuOpen)
+        {
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+            return;
+        }
+        
         GameStateManager gameState = GameStateManager.Instance;
 
         if (gameState == null)

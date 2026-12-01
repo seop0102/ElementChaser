@@ -1,5 +1,5 @@
-
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 public class EscapeMenuUI : MonoBehaviour
 {
@@ -16,6 +16,8 @@ public class EscapeMenuUI : MonoBehaviour
     {
         isLeaving = false;
         CloseMenu();
+
+        Debug.Log("[EscapeMenu] 초기화 완료");
     }
 
     private void Update()
@@ -23,8 +25,13 @@ public class EscapeMenuUI : MonoBehaviour
         if (isLeaving)
             return;
 
-        if (Input.GetKeyDown(KeyCode.Escape))
+        if (Keyboard.current == null)
+            return;
+
+        if (Keyboard.current.backquoteKey.wasPressedThisFrame)
         {
+            Debug.Log("[EscapeMenu] 메뉴 키 입력 감지");
+
             if (IsMenuOpen)
                 CloseMenu();
             else
@@ -45,6 +52,8 @@ public class EscapeMenuUI : MonoBehaviour
 
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
+
+        Debug.Log("[EscapeMenu] 메뉴 열림");
     }
 
     public void CloseMenu()

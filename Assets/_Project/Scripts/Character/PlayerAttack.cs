@@ -36,6 +36,9 @@ public class PlayerAttack : NetworkBehaviour
     {
         if (!isLocalPlayer)
             return;
+        // 메뉴가 열려 있으면 공격 차단
+        if (EscapeMenuUI.IsMenuOpen)
+            return;
         if (playerHealth == null || playerHealth.IsDead)
         return;
 
