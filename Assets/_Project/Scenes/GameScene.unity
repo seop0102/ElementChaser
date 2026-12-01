@@ -10362,7 +10362,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EscapeMenuUI
   escapeMenuPanel: {fileID: 1934213479}
   settingsPanel: {fileID: 484158929}
-  leaveConfirmPanel: {fileID: 0}
+  leaveConfirmPanel: {fileID: 1617679927}
 --- !u!1 &1501115869
 GameObject:
   m_ObjectHideFlags: 0
@@ -11895,6 +11895,7 @@ GameObject:
   - component: {fileID: 1829716700}
   - component: {fileID: 1829716701}
   - component: {fileID: 1829716702}
+  - component: {fileID: 1829716703}
   m_Layer: 5
   m_Name: GameCanvas
   m_TagString: Untagged
@@ -12098,6 +12099,23 @@ MonoBehaviour:
   - "\uD654\uC5FC\uBCBD"
   - "\uD3ED\uD0C4"
   itemCounts: 000000000000000000000000000000000000000000000000i
+--- !u!114 &1829716703
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1829716691}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4f54e319a83ad73459f7f52d85a27320, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AudioSettings
+  audioMixer: {fileID: 24100000, guid: d5edd9362db5a4b4fafab78ca52b2c7c, type: 2}
+  bgmSlider: {fileID: 686563786}
+  sfxSlider: {fileID: 742031599}
+  bgmValueText: {fileID: 0}
+  sfxValueText: {fileID: 0}
 --- !u!1 &1832196948
 GameObject:
   m_ObjectHideFlags: 0
