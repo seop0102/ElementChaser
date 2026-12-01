@@ -5,10 +5,15 @@ using UnityEngine;
 public class PlayerAnimationSync : NetworkBehaviour
 {
     private Animator animator;
+
     private bool lastSentMoving;
+    private bool lastSentSprinting;
 
     [SyncVar(hook = nameof(OnMovingChanged))]
     private bool isMoving;
+
+    [SyncVar(hook = nameof(OnSprintingChanged))]
+    private bool isSprinting;
 
     private void Awake()
     {
@@ -18,7 +23,9 @@ public class PlayerAnimationSync : NetworkBehaviour
     public override void OnStartClient()
     {
         base.OnStartClient();
+
         ApplyAnimation(isMoving);
+        ApplyRunSpeed(isSprinting);
     }
 
     public void SetMoving(bool moving)
@@ -31,10 +38,10 @@ public class PlayerAnimationSync : NetworkBehaviour
 
         lastSentMoving = moving;
 
-        // 로컬에서는 즉시 이동 애니메이션 적용
+        // 로컬 애니메이션 즉시 적용
         ApplyAnimation(moving);
 
-        // 다른 클라이언트에도 이동 상태 동기화
+        // 서버에 이동 상태 전달
         CmdSetMoving(moving);
     }
 
@@ -57,7 +64,47 @@ public class PlayerAnimationSync : NetworkBehaviour
         animator.SetFloat("Speed", moving ? 1f : 0f);
     }
 
-    // PlayerAttack, Hit
+    // Shift 달리기 상태 동기화
+    public void SetSprinting(bool sprinting)
+    {
+        if (!isLocalPlayer)
+            return;
+
+        if (lastSentSprinting == sprinting)
+            return;
+
+        lastSentSprinting = sprinting;
+
+        // 로컬에서 즉시 속도 변경
+        ApplyRunSpeed(sprinting);
+
+        // 다른 플레이어에게도 동기화
+        CmdSetSprinting(sprinting);
+    }
+
+    [Command]
+    private void CmdSetSprinting(bool sprinting)
+    {
+        isSprinting = sprinting;
+    }
+
+    private void OnSprintingChanged(bool oldValue, bool newValue)
+    {
+        ApplyRunSpeed(newValue);
+    }
+
+    private void ApplyRunSpeed(bool sprinting)
+    {
+        if (animator == null)
+            return;
+
+        animator.SetFloat(
+            "RunSpeedMultiplier",
+            sprinting ? 2f : 1f
+        );
+    }
+
+    // 기존 공격·피격 애니메이션 유지
     public void PlayAttackAnimation()
     {
         if (animator == null)
@@ -65,6 +112,7 @@ public class PlayerAnimationSync : NetworkBehaviour
 
         animator.SetTrigger("Attack");
     }
+
     public void PlayHitAnimation()
     {
         if (animator == null)
@@ -72,28 +120,30 @@ public class PlayerAnimationSync : NetworkBehaviour
 
         animator.SetTrigger("Hit");
     }
+
     private void Update()
-{
-    if (animator == null || !isClient)
-        return;
-
-    if (!isMoving && !isLocalPlayer)
-        return;
-
-    bool moving = isLocalPlayer ? lastSentMoving : isMoving;
-
-    if (!moving)
-        return;
-
-    AnimatorStateInfo state = animator.GetCurrentAnimatorStateInfo(0);
-
-    // Run 상태가 끝났는데도 계속 이동 중이면 재생
-    if (state.IsName("Run") &&
-        !animator.IsInTransition(0) &&
-        state.normalizedTime >= 1f)
     {
-        animator.Play("Run", 0, 0f);
+        if (animator == null || !isClient)
+            return;
+
+        if (!isMoving && !isLocalPlayer)
+            return;
+
+        bool moving = isLocalPlayer ? lastSentMoving : isMoving;
+
+        if (!moving)
+            return;
+
+        AnimatorStateInfo state =
+            animator.GetCurrentAnimatorStateInfo(0);
+
+        // Run 상태가 끝나면 다시 재생
+        if (state.IsName("Run") &&
+            !animator.IsInTransition(0) &&
+            state.normalizedTime >= 1f)
+        {
+            animator.Play("Run", 0, 0f);
+        }
     }
 }
 
-}
