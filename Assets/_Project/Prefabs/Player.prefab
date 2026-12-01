@@ -2263,7 +2263,7 @@ MonoBehaviour:
   attackSound: {fileID: 8300000, guid: b6bd235a129dc9142aafeb9cb8d765ff, type: 3}
   obstacleMask:
     serializedVersion: 2
-    m_Bits: 0
+    m_Bits: 128
 --- !u!114 &3336011701797428427
 MonoBehaviour:
   m_ObjectHideFlags: 0
