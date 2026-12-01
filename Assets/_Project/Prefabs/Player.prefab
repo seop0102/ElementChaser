@@ -2368,10 +2368,10 @@ MonoBehaviour:
   waterWallCount: 0
   fireWallCount: 0
   bombCount: 0
-  waterPoints: 0
-  firePoints: 0
-  grassPoints: 0
-  windPoints: 0
+  waterPoints: 3
+  firePoints: 3
+  grassPoints: 3
+  windPoints: 3
 --- !u!114 &2160558588739357744
 MonoBehaviour:
   m_ObjectHideFlags: 0

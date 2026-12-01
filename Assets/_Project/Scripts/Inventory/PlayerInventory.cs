@@ -29,16 +29,16 @@ public class PlayerInventory : NetworkBehaviour
     [Header("원소 포인트")]
 
     [SyncVar(hook = nameof(OnWaterPointsChanged))]
-    [SerializeField, Min(0)] private int waterPoints = 0;
+    [SerializeField, Range(0, 20)] private int waterPoints = 0;
 
     [SyncVar(hook = nameof(OnFirePointsChanged))]
-    [SerializeField, Min(0)] private int firePoints = 0;
+    [SerializeField, Range(0, 20)] private int firePoints = 0;
 
     [SyncVar(hook = nameof(OnGrassPointsChanged))]
-    [SerializeField, Min(0)] private int grassPoints = 0;
+    [SerializeField, Range(0, 20)] private int grassPoints = 0;
 
     [SyncVar(hook = nameof(OnWindPointsChanged))]
-    [SerializeField, Min(0)] private int windPoints = 0;
+    [SerializeField, Range(0, 20)] private int windPoints = 0;
 
 
     // 인벤토리 변경 이벤트
@@ -236,7 +236,7 @@ public class PlayerInventory : NetworkBehaviour
     [Server]
     private void SetElementPoints(ElementType element, int points)
     {
-        points = Mathf.Max(0, points);
+        points = Mathf.Clamp(points, 0, 20);
 
         switch (element)
         {
