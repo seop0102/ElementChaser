@@ -3414,6 +3414,7 @@ MonoBehaviour:
   playerSpawnMethod: 1
   spawnPrefabs:
   - {fileID: 2452824312910708578, guid: e7be747e6dc28914e8653f00657c380c, type: 3}
+  - {fileID: 4944936846856490848, guid: b1bf35c56fddc064989c5462bfe9c6d9, type: 3}
   exceptionsDisconnect: 1
   snapshotSettings:
     bufferTimeMultiplier: 2
