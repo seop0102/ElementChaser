@@ -1,6 +1,8 @@
 
 using UnityEngine;
 using System;
+using System.Collections.Generic;
+using System.Collections;
 
 public class MapGenerator : MonoBehaviour
 {
@@ -21,14 +23,34 @@ public class MapGenerator : MonoBehaviour
 
     public float tileSize = 10f;
 
-    [Header("Tile Prefabs")]
+    [Header("Normal Tiles")]
     public Tile waterTile;
     public Tile fireTile;
     public Tile grassTile;
     public Tile windTile;
 
-    private Tile[] tiles;
+    [Header("Enhanced Tiles")]
+    public Tile enhancedWaterTile;
+    public Tile enhancedFireTile;
+    public Tile enhancedGrassTile;
+    public Tile enhancedWindTile;
+
+    private Tile[] normalTiles;
+    private Tile[] enhancedTiles;
     private System.Random rng;
+
+    // 타일 제거용 난수 생성기
+    private System.Random removeRng;
+
+    // 생성된 타일들을 저장하는 리스트
+    private List<Tile> generatedTiles = new List<Tile>();
+    private bool isRemovalTimerStarted = false;
+    private bool isMapGenerated = false;
+
+    [Header("Tile Warning Materials")]
+    [SerializeField] private Tile[] warningTilePrefabs;
+
+    private Material[] warningMaterials;
 
     [Header("Background Settings")]
     public GameObject squareBackground;
@@ -43,24 +65,61 @@ public class MapGenerator : MonoBehaviour
     void Awake()
     {
         // 4개의 타일을 배열에 넣음
-        tiles = new Tile[]
+        normalTiles = new Tile[]
         {
             waterTile,
             fireTile,
             grassTile,
             windTile
         };
+
+        enhancedTiles = new Tile[]
+        {
+            enhancedWaterTile,
+            enhancedFireTile,
+            enhancedGrassTile,
+            enhancedWindTile
+        };
     }
 
     // 테스트용
     void Start()
     {
-        // 실제 네트워크 연결 시에는 비활성화
-        //GenerateMap(mapShape, 1);
+        warningMaterials = new Material[warningTilePrefabs.Length];
+
+        for (int i = 0; i < warningTilePrefabs.Length; i++)
+        {
+            Renderer prefabRenderer =
+                warningTilePrefabs[i].GetComponent<Renderer>();
+
+            warningMaterials[i] = prefabRenderer.sharedMaterial;
+        }
+    }
+
+    void Update()
+    {
+        // 맵 생성이 끝나지 않았거나 타이머가 이미 시작됐다면 종료
+        if (!isMapGenerated || isRemovalTimerStarted)
+            return;
+
+        if (GameStateManager.Instance == null)
+            return;
+
+        // 게임이 시작될 때까지 대기
+        if (GameStateManager.Instance.CurrentPhase != GamePhase.Playing)
+            return;
+
+        // 타이머 중복 실행 방지
+        isRemovalTimerStarted = true;
+
+        StartCoroutine(RemoveTilesRoutine());
+
+        Debug.Log("[MapGenerator] 타일 제거 타이머 시작");
     }
 
     public void GenerateMap(MapShape selectedShape, int seed)
     {
+        generatedTiles.Clear();
         mapShape = selectedShape;
 
         SetBackground(selectedShape);
@@ -69,6 +128,7 @@ public class MapGenerator : MonoBehaviour
 
         // Seed를 이용해 랜덤 생성기 초기화
         rng = new System.Random(seed);
+        removeRng = new System.Random(seed);
 
         switch (selectedShape)
         {
@@ -86,6 +146,8 @@ public class MapGenerator : MonoBehaviour
         }
 
         SetSpawnPoints(selectedShape);
+
+        isMapGenerated = true;
 
         Debug.Log(
             $"[MapGenerator] {selectedShape} 맵 생성 완료 / Seed: {seed}"
@@ -106,11 +168,12 @@ public class MapGenerator : MonoBehaviour
                     z * tileSize
                 );
 
-                Instantiate(
+                Tile newTile = Instantiate(
                     selectedTile,
                     position,
                     Quaternion.identity
                 );
+                generatedTiles.Add(newTile);
             }
         }
     }
@@ -134,11 +197,12 @@ public class MapGenerator : MonoBehaviour
                     (triangleRows - 1 - row) * tileSize
                 );
 
-                Instantiate(
+                Tile newTile = Instantiate(
                     selectedTile,
                     position,
                     Quaternion.identity
                 );
+                generatedTiles.Add(newTile);
             }
         }
     }
@@ -163,11 +227,12 @@ public class MapGenerator : MonoBehaviour
                     z * tileSize
                 );
 
-                Instantiate(
+                Tile newTile = Instantiate(
                     selectedTile,
                     position,
                     Quaternion.identity
                 );
+                generatedTiles.Add(newTile);
             }
         }
     }
@@ -175,10 +240,20 @@ public class MapGenerator : MonoBehaviour
     // Seed 기반 랜덤 타일 선택
     Tile GetRandomTile()
     {
-        int randomIndex = rng.Next(tiles.Length);
+        // 0~5 중 하나 선택
+        int roll = rng.Next(6);
 
-        return tiles[randomIndex];
-    }
+        // 5/6 확률로 일반 타일
+        if (roll < 5)
+        {
+            int index = rng.Next(normalTiles.Length);
+            return normalTiles[index];
+        }
+
+        // 1/6 확률로 강화 타일
+        int enhancedIndex = rng.Next(enhancedTiles.Length);
+        return enhancedTiles[enhancedIndex];
+        }
 
     void SetSpawnPoints(MapShape selectedShape)
     {
@@ -304,5 +379,87 @@ public class MapGenerator : MonoBehaviour
                 RenderSettings.skybox = circleSkybox;
                 break;
         }
+    }
+
+    IEnumerator RemoveTilesRoutine()
+    {
+        while (GameStateManager.Instance != null &&
+               GameStateManager.Instance.CurrentPhase == GamePhase.Playing)
+        {
+            // 다음 타일 제거까지 55초 대기
+            yield return new WaitForSeconds(55f);
+
+            if (GameStateManager.Instance == null ||
+                GameStateManager.Instance.CurrentPhase != GamePhase.Playing)
+            {
+                yield break;
+            }
+
+            int index = GetRandomActiveTileIndex();
+
+            if (index == -1)
+            {
+                Debug.Log("[MapGenerator] 제거할 타일이 없습니다.");
+                yield break;
+            }
+
+            Tile targetTile = generatedTiles[index];
+
+            // 제거 대상 타일 경고 시작
+            targetTile.StartWarning(warningMaterials, 5f, 0.25f);
+
+            Debug.Log($"[MapGenerator] 타일 경고 시작 / Index: {index}");
+
+            // 5초 동안 경고
+            yield return new WaitForSeconds(5f);
+
+            // 경고 도중 게임이 끝났다면 제거하지 않음
+            if (GameStateManager.Instance == null ||
+                GameStateManager.Instance.CurrentPhase != GamePhase.Playing)
+            {
+                targetTile.StopWarning();
+                yield break;
+            }
+
+            // 타일 제거
+            RemoveTile(index);
+
+            Debug.Log($"[MapGenerator] 타일 제거 완료 / Index: {index}");
+        }
+    }
+
+    // 살아 있는 타일 중 하나를 랜덤으로 선택
+    public int GetRandomActiveTileIndex()
+    {
+        List<int> activeIndices = new List<int>();
+
+        for (int i = 0; i < generatedTiles.Count; i++)
+        {
+            if (generatedTiles[i] != null)
+            {
+            activeIndices.Add(i);
+            }
+        }
+
+        if (activeIndices.Count == 0)
+            return -1;
+
+        int randomIndex = removeRng.Next(activeIndices.Count);
+
+        return activeIndices[randomIndex];
+    }
+
+    // 지정된 인덱스의 타일 제거
+    public void RemoveTile(int index)
+    {
+        if (index < 0 || index >= generatedTiles.Count)
+            return;
+
+        if (generatedTiles[index] == null)
+            return;
+
+        Destroy(generatedTiles[index].gameObject);
+
+        generatedTiles[index] = null;
     }
 }
