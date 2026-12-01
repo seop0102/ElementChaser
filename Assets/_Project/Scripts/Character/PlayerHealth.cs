@@ -293,7 +293,26 @@ private void RpcPlayHitFlash()
         invincibleUntil = NetworkTime.time + 2d;
     }
 
-        [TargetRpc]
+    // 살아 있는 플레이어의 체력 회복
+    [Server]
+    public bool TryHeal(int amount)
+    {
+        if (amount <= 0
+            || this.isDead
+            || this.currentHealth <= 0
+            || this.currentHealth >= this.maxHealth)
+        {
+            return false;
+        }
+
+        int healAmount = Mathf.Min(amount, this.maxHealth - this.currentHealth);
+
+        this.currentHealth += healAmount;
+
+        return true;
+    }
+
+    [TargetRpc]
         private void TargetPlayHitSound(
             NetworkConnectionToClient target)
         {
