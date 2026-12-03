@@ -265,11 +265,16 @@ public sealed class HealPackSpawner : NetworkBehaviour
 
     private bool HasValidSettings()
     {
+        NetworkIdentity identity = this._healPackPrefab != null
+            ? this._healPackPrefab.GetComponent<NetworkIdentity>()
+            : null;
+
         return this._settings != null
             && this._healPackPrefab != null
             && this._pickupShape != null
-            && this._healPackPrefab.netIdentity.assetId != 0
-            && this._healPackPrefab.netIdentity.sceneId == 0
+            && identity != null
+            && identity.assetId != 0
+            && identity.sceneId == 0
             && this._settings.ElementCost > 0
             && this._settings.HealAmount > 0
             && this._settings.SpawnStartDelay >= 0f
