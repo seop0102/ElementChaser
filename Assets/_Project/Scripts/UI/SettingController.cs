@@ -19,7 +19,26 @@ public class SettingController : MonoBehaviour
 
     private void SetUpResolutionDropdown()
     {
-        _resolutions = Screen.resolutions;
+        Resolution[] availableResolutions = Screen.resolutions;
+
+        List<Resolution> uniqueResolutions = new List<Resolution>();
+        HashSet<Vector2Int> addedResolutions = new HashSet<Vector2Int>();
+
+        // 동일한 가로, 세로 해상도 중복 제거
+        foreach (Resolution resolution in availableResolutions)
+        {
+            Vector2Int size = new Vector2Int(
+                resolution.width,
+                resolution.height
+            );
+
+            if (addedResolutions.Add(size))
+            {
+                uniqueResolutions.Add(resolution);
+            }
+        }
+
+        _resolutions = uniqueResolutions.ToArray();
 
         _resolutionDropdown.ClearOptions();
 
@@ -29,20 +48,25 @@ public class SettingController : MonoBehaviour
 
         for (int i = 0; i < _resolutions.Length; i++)
         {
-            string option =
-                $"{_resolutions[i].width} X {_resolutions[i].height}";
+            Resolution resolution = _resolutions[i];
 
-            options.Add(option);
+            options.Add(
+                $"{resolution.width} X {resolution.height}"
+            );
 
-            if (_resolutions[i].width == Screen.currentResolution.width &&
-                _resolutions[i].height == Screen.currentResolution.height)
+            if (resolution.width == Screen.width &&
+                resolution.height == Screen.height)
             {
                 currentResolutionIndex = i;
             }
         }
 
         _resolutionDropdown.AddOptions(options);
-        _resolutionDropdown.value = currentResolutionIndex;
+
+        _resolutionDropdown.SetValueWithoutNotify(
+            currentResolutionIndex
+        );
+
         _resolutionDropdown.RefreshShownValue();
     }
 
@@ -56,6 +80,13 @@ public class SettingController : MonoBehaviour
 
     public void SetResolution(int resolutionIndex)
     {
+        if (_resolutions == null ||
+            resolutionIndex < 0 ||
+            resolutionIndex >= _resolutions.Length)
+        {
+            return;
+        }
+
         Resolution resolution = _resolutions[resolutionIndex];
 
         Screen.SetResolution(
@@ -68,22 +99,22 @@ public class SettingController : MonoBehaviour
     public void SetFullscreen(bool isOn)
     {
         if (!isOn)
-        {
             return;
-        }
 
         _windowedToggle.SetIsOnWithoutNotify(false);
-        Screen.fullScreenMode = FullScreenMode.FullScreenWindow;
+
+        Screen.fullScreenMode =
+            FullScreenMode.FullScreenWindow;
     }
 
     public void SetWindowed(bool isOn)
     {
         if (!isOn)
-        {
             return;
-        }
 
         _fullscreenToggle.SetIsOnWithoutNotify(false);
-        Screen.fullScreenMode = FullScreenMode.Windowed;
+
+        Screen.fullScreenMode =
+            FullScreenMode.Windowed;
     }
 }
