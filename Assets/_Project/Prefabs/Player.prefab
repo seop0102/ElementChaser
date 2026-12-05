@@ -808,6 +808,7 @@ MonoBehaviour:
   syncMode: 0
   syncInterval: 0
   mouseSensitivity: 0.1
+  chaserCameraHeightOffset: 0.7
   isRadialMenuOpen: 0
 --- !u!114 &3707574267580737133
 MonoBehaviour:
@@ -2151,7 +2152,7 @@ MonoBehaviour:
   syncInterval: 0
   moveSpeed: 5
   gravity: -9.81
-  chaserSpeedMultiplier: 1.2
+  chaserSpeedMultiplier: 1.45
   sprintMultiplier: 1.5
   footstepAudio: {fileID: 7655179754804338536}
 --- !u!143 &8623098532546451385
@@ -2346,6 +2347,7 @@ MonoBehaviour:
   nameText: {fileID: 9113117849488609093}
   nameTagCanvas: {fileID: 5185139716834121398}
   avatarFace: {fileID: 2451085919717551416}
+  chaserNameTagHeightOffset: 1
 --- !u!114 &743860551114831500
 MonoBehaviour:
   m_ObjectHideFlags: 0
