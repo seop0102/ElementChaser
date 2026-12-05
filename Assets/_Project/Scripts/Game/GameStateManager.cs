@@ -240,9 +240,37 @@ public class GameStateManager : NetworkBehaviour
                 FindObjectsSortMode.None
             );
 
+        // 술래 찾기
+        PlayerRoleSync chaser =
+            players.FirstOrDefault(player => player.IsChaser);
+
+        // 1인 테스트에서는 기존처럼 승리 판정 생략
+        if (chaser == null)
+            return;
+
+        PlayerHealth chaserHealth =
+            chaser.GetComponent<PlayerHealth>();
+
         // 술래 없이 도망자 혼자 진행하는 테스트에서는
         // 전원 감금 승리 판정을 생략해 타이머를 확인할 수 있게 한다.
         bool hasChaser = players.Any(player => player.IsChaser);
+
+        if (chaserHealth == null)
+    {
+        Debug.LogError(
+            "[GameState] 술래에게 PlayerHealth가 없습니다.",
+            chaser
+        );
+        return;
+    }
+
+    // 술래가 낙사하거나 탈락하면 도망자 승리
+    if (chaserHealth.IsDead)
+    {
+        Debug.Log("[GameState] 술래 탈락 - 도망자 승리");
+        FinishGame(false);
+        return;
+    }
 
         if (!hasChaser)
             return;
@@ -258,6 +286,8 @@ public class GameStateManager : NetworkBehaviour
 
             PlayerHealth health =
                 player.GetComponent<PlayerHealth>();
+
+            
 
             // 필수 컴포넌트가 빠진 경우 잘못된 승리 처리를 막는다.
             if (health == null)
