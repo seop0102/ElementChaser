@@ -12,7 +12,7 @@ public class PlayerMovement : NetworkBehaviour
 [SerializeField] private float gravity = -9.81f;
 
 [Header("역할별 이동 속도")]
-[SerializeField] private float chaserSpeedMultiplier = 1.2f;
+[SerializeField] private float chaserSpeedMultiplier = 1.6f;
 
 [Header("달리기")]
 [SerializeField] private float sprintMultiplier = 1.5f;
@@ -278,16 +278,6 @@ bool isSprinting =
 
 // 실제 달리기 상태일 때만 속도 증가
 if (isSprinting)
-{
-    currentSpeed *= sprintMultiplier;
-}
-
-
-// 술래는 Shift 달리기 불가능
-if (isSprinting &&
-    input.sqrMagnitude > 0.01f &&
-    roleSync != null &&
-    roleSync.IsRunner)
 {
     currentSpeed *= sprintMultiplier;
 }
