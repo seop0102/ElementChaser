@@ -259,7 +259,7 @@ void Update()
         }
 
 // 술래일 경우 기본 이동 속도 증가
-float currentSpeed = moveSpeed;
+float currentSpeed = moveSpeed; //
 
 if (roleSync != null && roleSync.IsChaser)
 {
