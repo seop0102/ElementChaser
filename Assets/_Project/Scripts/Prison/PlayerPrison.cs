@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+    using System.Collections.Generic;
 using Mirror;
 using UnityEngine;
 
@@ -192,6 +192,28 @@ public class PlayerPrison : NetworkBehaviour
         }
 
         return result;
+    }
+
+    // 떨어지는 감옥의 타일에 들어온 도망자를 기존 감옥에 합류시킵니다.
+    [Server]
+    public void ServerTryJoinFallingPrison(NetworkPrison prison)
+    {
+        if (prison == null ||
+            prison.ServerTile == null ||
+            !role.IsRunner ||
+            IsJailed ||
+            health.IsDead)
+        {
+            return;
+        }
+
+        Tile currentTile =
+            tileController.GetTileAtPosition(transform.position);
+
+        if (currentTile != prison.ServerTile)
+            return;
+
+        ServerJoinPrison(prison);
     }
 
     [Server]

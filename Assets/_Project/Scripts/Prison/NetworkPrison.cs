@@ -25,6 +25,9 @@ public class NetworkPrison : NetworkBehaviour
     private bool initialized;
     private bool expirationHandled;
 
+    // 착지 시 마지막 감금 검사를 끝냈는지 기록합니다.
+    private bool landingCaptureCompleted;
+
     public Vector3 GroundPosition => groundPosition;
     public Vector3 CageSize => cageSize;
 
@@ -62,6 +65,7 @@ public class NetworkPrison : NetworkBehaviour
         // 착지 예정 시각부터 감금 시간을 센다.
         expireTime = LandTime + Mathf.Max(1f, jailDuration);
         expirationHandled = false;
+        landingCaptureCompleted = false;
 
         Debug.Log(
             $"[Prison] 감금 시간 설정: {jailDuration:0.#}초"
@@ -94,9 +98,47 @@ public class NetworkPrison : NetworkBehaviour
 
     private void Update()
     {
-        if (initialized)
-            UpdateDrop();
+        if (!initialized)
+            return;
+
+        // 벽을 활성화하기 전에 추가 감금 대상을 확인합니다.
+        if (isServer)
+            ServerCheckFallingPrisonEntries();
+
+        UpdateDrop();
     }
+
+    [Server]
+private void ServerCheckFallingPrisonEntries()
+{
+    if (landingCaptureCompleted || expirationHandled)
+        return;
+
+    GameStateManager game = GameStateManager.Instance;
+
+    if (game == null ||
+        game.CurrentPhase != GamePhase.Playing ||
+        game.RemainingTime <= 0)
+    {
+        return;
+    }
+
+    foreach (NetworkIdentity identity in NetworkServer.spawned.Values)
+    {
+        if (identity == null)
+            continue;
+
+        PlayerPrison prisoner =
+            identity.GetComponent<PlayerPrison>();
+
+        if (prisoner != null)
+            prisoner.ServerTryJoinFallingPrison(this);
+    }
+
+    // 낙하 중에는 계속 검사하고, 착지 프레임 검사 후 종료합니다.
+    if (!IsDropping)
+        landingCaptureCompleted = true;
+}
 
     private void UpdateDrop()
     {
