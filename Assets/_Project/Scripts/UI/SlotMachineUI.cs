@@ -36,16 +36,20 @@ public class SlotMachineUI : MonoBehaviour
     private Reel[] _reels;
 
     private bool _settling;
+    private int _settlingRoundId;
     private float _showResultUntil;
 
     private void Awake()
     {
-        if (_symbols == null || _symbols.Length != 3 ||
+        if (_symbols == null ||
+            _symbols.Length != 3 ||
             _symbols[0] == null ||
             _symbols[1] == null ||
             _symbols[2] == null ||
-            _fire == null || _water == null ||
-            _grass == null || _wind == null)
+            _fire == null ||
+            _water == null ||
+            _grass == null ||
+            _wind == null)
         {
             Debug.LogError(
                 "[Slot UI] Symbol 3개와 원소 Sprite 4개를 연결해주세요.",
@@ -55,7 +59,14 @@ public class SlotMachineUI : MonoBehaviour
             return;
         }
 
-        Sprite[] sprites = { _fire, _water, _grass, _wind };
+        Sprite[] sprites =
+        {
+            _fire,
+            _water,
+            _grass,
+            _wind
+        };
+
         float speed = 1f / Mathf.Max(0.02f, _changeInterval);
 
         _reels = new Reel[3];
@@ -103,12 +114,18 @@ public class SlotMachineUI : MonoBehaviour
             anyStopping |= reel.IsStopping;
         }
 
-        // 三つとも止まってから結果の表示時間を数えます。
+        // 마지막 릴까지 모두 멈추면 서버에 완료를 알립니다.
         if (_settling && !anyStopping)
         {
             _settling = false;
             _showResultUntil =
                 Time.unscaledTime + _resultDisplayTime;
+
+            if (_controller != null)
+            {
+                _controller.CmdFinishSlotAnimation(
+                    _settlingRoundId);
+            }
         }
     }
 
@@ -126,11 +143,15 @@ public class SlotMachineUI : MonoBehaviour
 
         RestoreDisplay();
 
-        // UIが途中から有効になった場合も最後の結果を表示します。
         if (_controller != null && _controller.HasResult)
         {
             _showResultUntil =
                 Time.unscaledTime + _resultDisplayTime;
+
+            // 다시 켜진 UI는 마지막 결과를 즉시 표시합니다.
+            // 표시한 결과에 해당하는 회차 번호로 완료를 알립니다.
+            _controller.CmdFinishSlotAnimation(
+                _controller.LastResultRoundId);
         }
     }
 
@@ -147,6 +168,7 @@ public class SlotMachineUI : MonoBehaviour
 
     private void OnResultReceived(SlotResult result)
     {
+        _settlingRoundId = _controller.LastResultRoundId;
         _settling = true;
 
         ElementType[] elements =
@@ -160,11 +182,13 @@ public class SlotMachineUI : MonoBehaviour
 
         for (int i = 0; i < _reels.Length; i++)
         {
-            // 앞 칸보다 뒤 칸이 늦게 멈추도록 설정합니다.
-            float actualDuration =
-                _reels[i].StopAt(GetSprite(elements[i]), duration);
+            // 오른쪽 릴일수록 더 늦게 멈춥니다.
+            float actualDuration = _reels[i].StopAt(
+                GetSprite(elements[i]),
+                duration);
 
-            duration = actualDuration + Mathf.Max(0.05f, _stopGap);
+            duration =
+                actualDuration + Mathf.Max(0.05f, _stopGap);
         }
     }
 
@@ -179,6 +203,7 @@ public class SlotMachineUI : MonoBehaviour
             return;
 
         _settling = false;
+        _settlingRoundId = 0;
         _showResultUntil = 0f;
 
         SlotResult result =
@@ -198,11 +223,20 @@ public class SlotMachineUI : MonoBehaviour
     {
         switch (element)
         {
-            case ElementType.Fire: return _fire;
-            case ElementType.Water: return _water;
-            case ElementType.Grass: return _grass;
-            case ElementType.Wind: return _wind;
-            default: return null;
+            case ElementType.Fire:
+                return _fire;
+
+            case ElementType.Water:
+                return _water;
+
+            case ElementType.Grass:
+                return _grass;
+
+            case ElementType.Wind:
+                return _wind;
+
+            default:
+                return null;
         }
     }
 
@@ -221,7 +255,7 @@ public class SlotMachineUI : MonoBehaviour
             reel.Dispose();
     }
 
-    // 슬롯 한 칸의 표시와 이동을 담당합니다.
+    // 슬롯 한 칸의 그림과 이동을 관리합니다.
     private sealed class Reel
     {
         private readonly Image[] _images = new Image[3];
@@ -263,12 +297,15 @@ public class SlotMachineUI : MonoBehaviour
             _baseScale = source.rectTransform.localScale;
             _baseColor = source.color;
 
-            // 가운데에는 기존 Symbol을 그대로 사용합니다.
             _images[1] = source;
 
-            // 보조 그림 두 개만 실행 중 생성합니다.
-            _images[0] = CreateImage(source, "Symbol_RuntimeLower");
-            _images[2] = CreateImage(source, "Symbol_RuntimeUpper");
+            _images[0] = CreateImage(
+                source,
+                "Symbol_RuntimeLower");
+
+            _images[2] = CreateImage(
+                source,
+                "Symbol_RuntimeUpper");
 
             foreach (Image image in _images)
             {
@@ -277,7 +314,9 @@ public class SlotMachineUI : MonoBehaviour
             }
         }
 
-        private static Image CreateImage(Image source, string name)
+        private static Image CreateImage(
+            Image source,
+            string name)
         {
             GameObject obj = new GameObject(
                 name,
@@ -321,20 +360,21 @@ public class SlotMachineUI : MonoBehaviour
             Render();
         }
 
-        public float StopAt(Sprite result, float minimumDuration)
+        public float StopAt(
+            Sprite result,
+            float minimumDuration)
         {
             _stopStart = _position;
 
             float entrySpeed =
                 _speed > 0.01f ? _speed : _maxSpeed;
 
-            // 原素の中心位置で止まるように移動先を整数にします。
             _stopTarget = Mathf.Ceil(
                 _position + entrySpeed * minimumDuration / 3f);
 
             float distance = _stopTarget - _stopStart;
 
-            // 감속 시작 시 이동 속도가 이어지도록 시간을 계산합니다.
+            // 현재 회전 속도에서 자연스럽게 감속하도록 계산합니다.
             _stopTime = 3f * distance / entrySpeed;
             _stopElapsed = 0f;
 
@@ -351,8 +391,11 @@ public class SlotMachineUI : MonoBehaviour
             {
                 _stopElapsed += deltaTime;
 
-                float t = Mathf.Clamp01(_stopElapsed / _stopTime);
-                float eased = 1f - Mathf.Pow(1f - t, 3f);
+                float t = Mathf.Clamp01(
+                    _stopElapsed / _stopTime);
+
+                float eased =
+                    1f - Mathf.Pow(1f - t, 3f);
 
                 _position = Mathf.Lerp(
                     _stopStart,
@@ -368,7 +411,7 @@ public class SlotMachineUI : MonoBehaviour
             }
             else if (spin)
             {
-                // 약 0.25초 동안 회전 속도를 올립니다.
+                // 회전 시작 시 속도를 서서히 높입니다.
                 _speed = Mathf.MoveTowards(
                     _speed,
                     _maxSpeed,
@@ -386,14 +429,16 @@ public class SlotMachineUI : MonoBehaviour
 
         private void Render()
         {
-            int centerCell = Mathf.FloorToInt(_position + 0.5f);
+            int centerCell =
+                Mathf.FloorToInt(_position + 0.5f);
 
             for (int i = 0; i < _images.Length; i++)
             {
                 int cell = centerCell + i - 1;
                 float y = (cell - _position) * _spacing;
 
-                int spriteIndex = (cell + _spriteOffset) % _sprites.Length;
+                int spriteIndex =
+                    (cell + _spriteOffset) % _sprites.Length;
 
                 if (spriteIndex < 0)
                     spriteIndex += _sprites.Length;
@@ -409,10 +454,14 @@ public class SlotMachineUI : MonoBehaviour
                 image.rectTransform.anchoredPosition =
                     _origin + Vector2.up * y;
 
-                // 위아래에서는 납작하고 어둡게 보여 릴 느낌을 냅니다.
-                float edge = Mathf.Clamp01(Mathf.Abs(y) / _spacing);
-                float scaleY = Mathf.Lerp(1f, 0.6f, edge);
-                float brightness = Mathf.Lerp(1f, 0.65f, edge);
+                float edge = Mathf.Clamp01(
+                    Mathf.Abs(y) / _spacing);
+
+                float scaleY =
+                    Mathf.Lerp(1f, 0.6f, edge);
+
+                float brightness =
+                    Mathf.Lerp(1f, 0.65f, edge);
 
                 image.rectTransform.localScale = new Vector3(
                     _baseScale.x,
@@ -437,8 +486,12 @@ public class SlotMachineUI : MonoBehaviour
 
             if (_images[1] != null)
             {
-                _images[1].rectTransform.anchoredPosition = _origin;
-                _images[1].rectTransform.localScale = _baseScale;
+                _images[1].rectTransform.anchoredPosition =
+                    _origin;
+
+                _images[1].rectTransform.localScale =
+                    _baseScale;
+
                 _images[1].color = _baseColor;
             }
         }

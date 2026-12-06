@@ -7,33 +7,36 @@ using UnityEngine;
 public class PlayerSlotController : NetworkBehaviour
 {
     [Header("슬롯 설정")]
-
     [SerializeField]
     private SlotProbabilityTable _probabilityTable;
 
     [SerializeField, Min(0.1f)]
     private float _spinInterval = 3f;
 
-    // ── 서버에서 사용하는 정보 ──
-
+    // 서버에서 관리하는 슬롯 상태
     private PlayerRoleSync _role;
     private SlotRoller _roller;
+    private PlayerInventory _inventory;
+    private PlayerHealth _health;
 
     private bool _faulted;
     private bool _roundRunning;
     private int _roundId;
     private double _roundEndTime;
 
-    // ── 이전에 확인한 상태 ──
+    // 정지 연출 완료 후 지급할 결과
+    private bool _waitingForAnimation;
+    private SlotResult _pendingResult;
+    private double _animationDeadline;
 
+    // 게임 상태 변경 확인
     private bool _hasPreviousState;
     private GameStateManager _previousGame;
     private GamePhase _previousPhase;
     private PlayerRole _previousRole;
     private bool _previousJailed;
 
-    // ── 본인 클라이언트에서 사용하는 정보 ──
-
+    // 로컬 클라이언트에서 사용하는 슬롯 상태
     public bool IsSpinning { get; private set; }
     public int CurrentRoundId { get; private set; }
     public double RoundStartTime { get; private set; }
@@ -42,15 +45,25 @@ public class PlayerSlotController : NetworkBehaviour
     public bool HasResult { get; private set; }
     public SlotResult LastResult { get; private set; }
 
-    // 나중에 UI에서 구독할 이벤트
+    // 마지막으로 받은 결과에 해당하는 회차 번호
+    public int LastResultRoundId { get; private set; }
+
     public event Action RoundStarted;
     public event Action RoundCancelled;
     public event Action<SlotResult> ResultReceived;
 
-    // 인벤토리
-    private PlayerInventory _inventory;
+    private void Awake()
+    {
+        _health = GetComponent<PlayerHealth>();
+        _inventory = GetComponent<PlayerInventory>();
 
-    private PlayerHealth _health;
+        if (_inventory == null)
+        {
+            Debug.LogError(
+                $"[Slot] {name}: PlayerInventory를 찾을 수 없습니다.",
+                this);
+        }
+    }
 
     public override void OnStartServer()
     {
@@ -62,7 +75,13 @@ public class PlayerSlotController : NetworkBehaviour
         _roundRunning = false;
         _roundId = 0;
         _roundEndTime = 0;
+
+        _waitingForAnimation = false;
+        _pendingResult = default;
+        _animationDeadline = 0;
+
         _hasPreviousState = false;
+        _previousGame = null;
 
         if (_probabilityTable == null || _role == null)
         {
@@ -79,26 +98,11 @@ public class PlayerSlotController : NetworkBehaviour
         _roller = new SlotRoller(_probabilityTable);
     }
 
-    private void Awake()
-    {
-        _health = GetComponent<PlayerHealth>();
-        _inventory = GetComponent<PlayerInventory>();
-
-        if (_inventory == null)
-        {
-            Debug.LogError(
-                $"[Slot] {name}: PlayerInventory를 찾을 수 없습니다.",
-                this
-            );
-        }
-    }
-
     [ServerCallback]
     private void LateUpdate()
     {
         GameStateManager game = GameStateManager.Instance;
 
-        // 기존 코드의 값을 읽어서 상태 변경을 감지합니다.
         CheckStateChanges(game);
 
         if (!CanRun(game))
@@ -107,14 +111,24 @@ public class PlayerSlotController : NetworkBehaviour
             return;
         }
 
-        // 시작·석방·역할 변경 이후에는 새 회차를 시작합니다.
+        // 마지막 릴의 정지 완료 알림을 기다립니다.
+        if (_waitingForAnimation)
+        {
+            // 완료 알림이 오지 않으면 해당 회차를 취소합니다.
+            if (NetworkTime.time >= _animationDeadline)
+            {
+                ServerCancelRound("슬롯 정지 완료 알림 시간 초과");
+            }
+
+            return;
+        }
+
         if (!_roundRunning)
         {
             StartRound();
             return;
         }
 
-        // 회차 종료 시각이 될 때까지 기다립니다.
         if (NetworkTime.time < _roundEndTime)
             return;
 
@@ -127,7 +141,6 @@ public class PlayerSlotController : NetworkBehaviour
         if (_role == null)
             return;
 
-        // 게임 관리자가 없으면 대기 상태로 취급합니다.
         GamePhase currentPhase = game != null
             ? game.CurrentPhase
             : GamePhase.Waiting;
@@ -149,11 +162,10 @@ public class PlayerSlotController : NetworkBehaviour
 
             if (gameChanged || roleChanged || jailChanged)
             {
-                ServerCancelRound("게임/역할/감옥 상태 변경");
+                ServerCancelRound("게임/역할/감금 상태 변경");
             }
         }
 
-        // 이번에 읽은 값을 다음 비교에 사용합니다.
         _previousGame = game;
         _previousPhase = currentPhase;
         _previousRole = currentRole;
@@ -166,9 +178,12 @@ public class PlayerSlotController : NetworkBehaviour
         if (_faulted || _role == null || _roller == null)
             return false;
 
-        // 탈락했거나 체력이 소진된 플레이어는 슬롯을 돌릴 수 없다.
-        if (_health == null || _health.IsDead || _health.CurrentHealth <= 0)
+        if (_health == null ||
+            _health.IsDead ||
+            _health.CurrentHealth <= 0)
+        {
             return false;
+        }
 
         if (connectionToClient == null)
             return false;
@@ -180,8 +195,6 @@ public class PlayerSlotController : NetworkBehaviour
             return false;
         }
 
-        // 술래는 감옥 상태 값이 남아 있어도 실행 가능합니다.
-        // 도망자는 감옥 밖에 있어야 실행 가능합니다.
         return _role.IsChaser || !_role.IsJailed;
     }
 
@@ -241,36 +254,76 @@ public class PlayerSlotController : NetworkBehaviour
 
         _roundRunning = false;
 
+        // 서버에서 결과를 보관하고 정지 완료 알림을 기다립니다.
+        _pendingResult = result;
+        _waitingForAnimation = true;
+        _animationDeadline = NetworkTime.time + 10.0;
+
         Debug.Log(
             $"[Slot][Server] Player={netId} " +
-            $"Round={_roundId} Completed " +
+            $"Round={_roundId} ResultReady " +
             $"{result.First}/{result.Second}/{result.Third}",
             this);
-
-        // 서버에서 슬롯 보상 계산 및 지급
-        ApplySlotReward(result);
 
         TargetRoundCompleted(
             connectionToClient,
             _roundId,
             result);
+    }
 
-        // 밀린 회차를 몰아서 처리하지 않고,
-        // 현재 시각부터 다음 회차를 시작합니다.
-        if (CanRun(GameStateManager.Instance))
+    // 소유 클라이언트가 정지 연출을 마친 회차 번호를 전달합니다.
+    [Command]
+    public void CmdFinishSlotAnimation(int roundId)
+    {
+        if (!_waitingForAnimation || roundId != _roundId)
+            return;
+
+        GameStateManager game = GameStateManager.Instance;
+
+        CheckStateChanges(game);
+
+        if (!CanRun(game))
         {
-            StartRound();
+            ServerCancelRound("보상 지급 전 실행 불가 상태");
+            return;
         }
+
+        FinishPendingReward();
+    }
+
+    [Server]
+    private void FinishPendingReward()
+    {
+        if (!_waitingForAnimation)
+            return;
+
+        SlotResult result = _pendingResult;
+
+        // 먼저 초기화하여 같은 회차의 중복 지급을 막습니다.
+        _waitingForAnimation = false;
+        _pendingResult = default;
+        _animationDeadline = 0;
+
+        ApplySlotReward(result);
+
+        Debug.Log(
+            $"[Slot][Server] Player={netId} " +
+            $"Round={_roundId} RewardCompleted",
+            this);
     }
 
     [Server]
     public void ServerCancelRound(string reason)
     {
-        if (!_roundRunning)
+        if (!_roundRunning && !_waitingForAnimation)
             return;
 
         _roundRunning = false;
         _roundEndTime = 0;
+
+        _waitingForAnimation = false;
+        _pendingResult = default;
+        _animationDeadline = 0;
 
         Debug.Log(
             $"[Slot][Server] Player={netId} " +
@@ -310,7 +363,7 @@ public class PlayerSlotController : NetworkBehaviour
         NetworkConnectionToClient target,
         int roundId)
     {
-        if (roundId != CurrentRoundId || !IsSpinning)
+        if (roundId != CurrentRoundId)
             return;
 
         IsSpinning = false;
@@ -336,21 +389,27 @@ public class PlayerSlotController : NetworkBehaviour
 
         IsSpinning = false;
         LastResult = result;
+        LastResultRoundId = roundId;
         HasResult = true;
 
         Debug.Log(
             $"[Slot][Owner] Player={netId} " +
-            $"Round={roundId} Completed " +
+            $"Round={roundId} ResultReceived " +
             $"{result.First}/{result.Second}/{result.Third}",
             this);
 
         ResultReceived?.Invoke(result);
-        }
+    }
 
     public override void OnStopServer()
     {
         _roundRunning = false;
         _roundEndTime = 0;
+
+        _waitingForAnimation = false;
+        _pendingResult = default;
+        _animationDeadline = 0;
+
         _hasPreviousState = false;
         _previousGame = null;
         _roller = null;
@@ -366,6 +425,7 @@ public class PlayerSlotController : NetworkBehaviour
         RoundStartTime = 0;
         RoundEndTime = 0;
         LastResult = default;
+        LastResultRoundId = 0;
 
         base.OnStopClient();
     }
@@ -375,58 +435,55 @@ public class PlayerSlotController : NetworkBehaviour
     {
         if (_inventory == null)
         {
-            Debug.LogError("[Slot] 인벤토리가 없어 보상을 지급할 수 없습니다.");
+            Debug.LogError(
+                "[Slot] 인벤토리가 없어 보상을 지급할 수 없습니다.",
+                this);
+
             return;
         }
 
-        // 슬롯 3개 결과를 조합 판정기에 전달
         CombinationResolver resolver = new CombinationResolver();
-        CombinationResult reward = resolver.Evaluate(
-        result.First,
-        result.Second,
-        result.Third
-        );
 
-        // 조합에 해당하는 보상이 없는 경우
+        CombinationResult reward = resolver.Evaluate(
+            result.First,
+            result.Second,
+            result.Third);
+
         if (!reward.Success)
         {
             Debug.Log(
-                $"[Slot] 조합 실패: " +
-                $"{result.First}/{result.Second}/{result.Third}"
-            );
+                $"[Slot] 보상 없음: " +
+                $"{result.First}/{result.Second}/{result.Third}",
+                this);
+
             return;
         }
 
-        // 보상 종류에 따라 인벤토리에 지급
         switch (reward.RewardType)
         {
             case CombinationRewardType.Item:
-
                 _inventory.AddItem(
                     reward.Item,
-                    reward.Amount
-                );
+                    reward.Amount);
 
                 Debug.Log(
                     $"[Slot] 아이템 획득: " +
-                    $"{reward.Item} x{reward.Amount}"
-                );
+                    $"{reward.Item} x{reward.Amount}",
+                    this);
 
                 break;
 
             case CombinationRewardType.Element:
-
                 _inventory.AddElementPoints(
                     reward.Element,
-                    reward.Amount
-                );
+                    reward.Amount);
 
                 Debug.Log(
                     $"[Slot] 원소 포인트 획득: " +
-                    $"{reward.Element} +{reward.Amount}"
-                );
+                    $"{reward.Element} +{reward.Amount}",
+                    this);
 
-            break;
+                break;
         }
     }
 }
