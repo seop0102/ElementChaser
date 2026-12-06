@@ -2680,7 +2680,7 @@ MonoBehaviour:
   rescuePanel: {fileID: 6629531965205308743}
   progressImage: {fileID: 1207631359746278120}
   screenOffset: {x: 0, y: -70}
-  uiScale: 0.65
+  uiScale: 0.8
 --- !u!114 &3884150630145120716
 MonoBehaviour:
   m_ObjectHideFlags: 0
