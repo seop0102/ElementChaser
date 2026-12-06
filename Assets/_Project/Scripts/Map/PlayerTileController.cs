@@ -148,7 +148,7 @@ public class PlayerTileController : NetworkBehaviour
 
         // 타일이 감지되지 않으면 기존 이동 허용
         if (targetTile == null)
-            return false;
+            return true;
 
         // 같은 종류의 타일이면 포인트 검사 없이 이동 허용
         if (currentTile != null &&
