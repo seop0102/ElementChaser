@@ -43,8 +43,15 @@ public class PlayerPrison : NetworkBehaviour
 
             NetworkPrison prison = GetCurrentPrison();
 
-            // 감옥 생성 메시지가 도착할 때까지도 이동을 막는다.
-            return prison == null || prison.IsDropping;
+            // 생성 정보가 도착하기 전에는 이동을 막습니다.
+            if (prison == null)
+                return true;
+
+            // 바닥 소멸 후에는 위치를 고정하지 않고 중력을 적용합니다.
+            if (prison.IsFalling)
+                return false;
+
+            return prison.IsDropping;
         }
     }
 
@@ -295,7 +302,10 @@ public class PlayerPrison : NetworkBehaviour
 
         NetworkPrison prison = GetCurrentPrison();
 
-        // 낙하 중이거나 감옥 정보가 아직 없으면 제자리에 고정한다.
+        // 바닥이 사라지면 위치 제한을 풀어 중력으로 떨어지게 합니다.
+        if (prison != null && prison.IsFalling)
+            return targetPosition;
+
         if (prison == null || prison.IsDropping)
             return capturedPosition;
 
