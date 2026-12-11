@@ -10,12 +10,16 @@ public class PlayerSlotController : NetworkBehaviour
     [SerializeField]
     private SlotProbabilityTable _probabilityTable;
 
+    [SerializeField]
+    private SlotProbabilityTable _chaserProbabilityTable;
+
     [SerializeField, Min(0.1f)]
     private float _spinInterval = 3f;
 
     // 서버에서 관리하는 슬롯 상태
     private PlayerRoleSync _role;
     private SlotRoller _roller;
+    private SlotRoller _chaserRoller;
     private PlayerInventory _inventory;
     private PlayerHealth _health;
 
@@ -96,6 +100,11 @@ public class PlayerSlotController : NetworkBehaviour
         }
 
         _roller = new SlotRoller(_probabilityTable);
+
+        // 술래 전용 확률표가 없으면 기존 확률표를 사용합니다.
+        _chaserRoller = _chaserProbabilityTable != null
+            ? new SlotRoller(_chaserProbabilityTable)
+            : _roller;
     }
 
     [ServerCallback]
@@ -241,7 +250,8 @@ public class PlayerSlotController : NetworkBehaviour
 
         try
         {
-            result = _roller.Roll();
+            // 서버에서 현재 역할에 맞는 확률표로 추첨합니다.
+            result = _role.IsChaser ? _chaserRoller.Roll() : _roller.Roll();
         }
         catch (InvalidOperationException exception)
         {

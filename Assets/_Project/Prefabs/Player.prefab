@@ -2424,6 +2424,7 @@ MonoBehaviour:
   syncMode: 0
   syncInterval: 0
   _probabilityTable: {fileID: 11400000, guid: 9ac475476cb65f14b996a6bb8ae60cd5, type: 2}
+  _chaserProbabilityTable: {fileID: 11400000, guid: f243c54505a36fa4b8a465ab040f1c21, type: 2}
   _spinInterval: 3
 --- !u!114 &7261967436294208114
 MonoBehaviour:
