@@ -25,13 +25,30 @@ public class NetworkPrison : NetworkBehaviour
     private bool initialized;
     private bool expirationHandled;
 
+    // 착지 시 마지막 감금 검사를 끝냈는지 기록합니다.
+    private bool landingCaptureCompleted;
+
+    [Header("바닥 소멸 시 낙하")]
+    [SerializeField, Min(0.1f)]
+    private float fallAcceleration = 9.81f;
+
+    [SerializeField]
+    private float fallDespawnY = -30f;
+
+    [SyncVar] private bool isFalling;
+    [SyncVar] private double fallStartTime;
+    [SyncVar] private Vector3 fallStartPosition;
+
+    public bool IsFalling => isFalling;
+
     public Vector3 GroundPosition => groundPosition;
     public Vector3 CageSize => cageSize;
 
     public double LandTime => dropStartTime + dropDuration;
 
+    // 최초 낙하와 바닥 소멸 후 추락 중에는 구조를 막습니다.
     public bool IsDropping =>
-        NetworkTime.time < LandTime;
+        isFalling || NetworkTime.time < LandTime;
 
     // 낙하 중에는 감금 시간이 줄지 않는다.
     public double RemainingTime =>
@@ -62,6 +79,8 @@ public class NetworkPrison : NetworkBehaviour
         // 착지 예정 시각부터 감금 시간을 센다.
         expireTime = LandTime + Mathf.Max(1f, jailDuration);
         expirationHandled = false;
+        landingCaptureCompleted = false;
+        isFalling = false;
 
         Debug.Log(
             $"[Prison] 감금 시간 설정: {jailDuration:0.#}초"
@@ -94,8 +113,66 @@ public class NetworkPrison : NetworkBehaviour
 
     private void Update()
     {
-        if (initialized)
-            UpdateDrop();
+        if (!initialized)
+            return;
+
+        if (isServer && !isFalling && !expirationHandled)
+        {
+            // 타일이 삭제되거나 비활성화되면 추락을 시작합니다.
+            if (ServerTile == null ||
+                !ServerTile.gameObject.activeInHierarchy)
+            {
+                ServerStartFalling();
+            }
+        }
+
+        if (isFalling)
+        {
+            UpdateFalling();
+
+            if (isServer && transform.position.y <= fallDespawnY)
+                ServerFinishFalling();
+
+            return;
+        }
+
+        if (isServer)
+            ServerCheckFallingPrisonEntries();
+
+        UpdateDrop();
+    }
+
+    [Server]
+    private void ServerCheckFallingPrisonEntries()
+    {
+        if (landingCaptureCompleted || expirationHandled)
+            return;
+
+        GameStateManager game = GameStateManager.Instance;
+
+        if (game == null ||
+            game.CurrentPhase != GamePhase.Playing ||
+            game.RemainingTime <= 0)
+        {
+            return;
+        }
+
+        foreach (NetworkIdentity identity in NetworkServer.spawned.Values)
+        {
+            if (identity == null)
+                continue;
+
+            PlayerPrison prisoner = identity.GetComponent<PlayerPrison>();
+
+            if (prisoner != null)
+                prisoner.ServerTryJoinFallingPrison(this);
+        }
+
+        // 낙하 중에는 계속 검사하고, 착지 프레임 검사 후 종료합니다.
+        if (!IsDropping)
+        {
+            landingCaptureCompleted = true;
+        }
     }
 
     private void UpdateDrop()
@@ -112,7 +189,7 @@ public class NetworkPrison : NetworkBehaviour
     [Server]
     public void ServerCheckExpiration(double gameEndTime)
     {
-        if (expirationHandled || !initialized)
+        if (expirationHandled || !initialized || isFalling)
             return;
 
         GameStateManager game = GameStateManager.Instance;
@@ -203,6 +280,64 @@ public class NetworkPrison : NetworkBehaviour
         }
 
         // 모든 클라이언트에서 감옥과 타이머를 제거한다.
+        NetworkServer.Destroy(gameObject);
+    }
+
+    [Server]
+    private void ServerStartFalling()
+    {
+        if (isFalling || expirationHandled)
+            return;
+
+        // 원래 높이가 아니라 현재 감옥 위치에서 떨어집니다.
+        fallStartPosition = transform.position;
+        fallStartTime = NetworkTime.time;
+        isFalling = true;
+
+        // 바닥이 없는 타일에서는 추가 감금을 하지 않습니다.
+        landingCaptureCompleted = true;
+    }
+
+    private void UpdateFalling()
+    {
+        float elapsed = Mathf.Max(
+            0f,
+            (float)(NetworkTime.time - fallStartTime)
+        );
+
+        float distance =
+            0.5f * fallAcceleration * elapsed * elapsed;
+
+        Vector3 position =
+            fallStartPosition + Vector3.down * distance;
+
+        cage.SetFallingPosition(position);
+    }
+
+    [Server]
+    private void ServerFinishFalling()
+    {
+        if (expirationHandled)
+            return;
+
+        expirationHandled = true;
+
+        // 감옥 제거 후 감금 상태만 남지 않도록 정리합니다.
+        NetworkIdentity[] identities =
+            NetworkServer.spawned.Values.ToArray();
+
+        foreach (NetworkIdentity identity in identities)
+        {
+            if (identity == null)
+                continue;
+
+            PlayerPrison prisoner =
+                identity.GetComponent<PlayerPrison>();
+
+            if (prisoner != null)
+                prisoner.ServerEliminateFromPrison(netId);
+        }
+
         NetworkServer.Destroy(gameObject);
     }
 }
