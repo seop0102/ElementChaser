@@ -312,4 +312,22 @@ public class PrisonCage : MonoBehaviour
             }
         }
     }
+
+    // 바닥이 사라진 감옥을 아래로 이동시킵니다.
+    public void SetFallingPosition(Vector3 position)
+    {
+        if (!initialized)
+            return;
+
+        landed = false;
+
+        // 떨어지는 벽이 플레이어를 밀거나 붙잡지 않도록 끕니다.
+        foreach (BoxCollider wall in walls)
+        {
+            if (wall != null)
+                wall.enabled = false;
+        }
+
+        transform.position = position;
+    }
 }
