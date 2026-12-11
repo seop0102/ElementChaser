@@ -73,6 +73,7 @@ Element Chaser는 원소 기반의 맵과 슬롯 시스템을 활용한 1 vs 3 �
 
 | 플랫폼 | 배포 현황 | 링크 |
 |---|---|---|
+| GitHub Releases | 테스트 빌드 배포 완료 | [다운로드](https://github.com/seop0102/ElementChaser/releases) |
 | Steam | 개발자 심사 대기 | 추후 추가 |
 
 ### 현재 빌드 실행 방법
