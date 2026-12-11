@@ -92,6 +92,8 @@ Element Chaser는 원소 기반의 맵과 슬롯 시스템을 활용한 1 vs 3 �
 ※ Steam 멀티플레이를 위해 Steam 계정, Steam 클라이언트 및 인터넷 연결이 필요합니다.
 ※ 현재 Steam 정식 출시 준비 중이며, 정식 출시 이후에는 Steam 스토어를 통해 직접 다운로드 및 실행할 수 있도록 제공할 예정입니다.
 
+> **주의:** Steam에 로그인하지 않았거나 오프라인 상태인 경우 Create Room 버튼을 사용할 수 없습니다.
+
 ## 5. 개발 환경 및 기술 스택
 
 ### 개발 환경
@@ -229,65 +231,98 @@ flowchart TD
 | R | 감옥 구출 |
 | ~ | 인게임 중 메뉴화면 |
 
-## 9. 개발 환경 설정 및 멀티플레이 테스트
+## 9. Unity 프로젝트 실행 방법
 
 ### 사전 준비
 
 - Unity Hub
 - Unity Editor 6000.6.3f1
 - Steam 클라이언트
+- Steam 계정
 - Git
 - 인터넷 연결
+
+### Unity 프로젝트 실행
+
+1. GitHub Repository에서 프로젝트를 Clone하거나 Download ZIP을 통해 다운로드합니다.
+2. Unity Hub에서 다운로드한 프로젝트 폴더를 추가합니다.
+3. Unity Editor 6000.6.3f1 버전으로 프로젝트를 실행합니다.
+4. 패키지 및 에셋 Import가 완료될 때까지 기다립니다.
+5. Steam 클라이언트를 실행하고 로그인합니다.
+6. 메인 메뉴 씬을 열고 Play 버튼을 클릭합니다.
 
 ### 멀티플레이 테스트
 
 - 총 4개의 Steam 계정을 준비합니다.
-- 각 플레이어가 동일한 버전의 게임 빌드를 실행합니다.
+- 각 플레이어가 동일한 버전의 게임을 실행합니다.
 - 한 명의 플레이어가 호스트로 방을 생성합니다.
 - 나머지 플레이어는 Steam 친구 초대를 통해 접속합니다.
 - 4인 접속 완료 후 게임을 시작합니다.
 
-※ 현재 Steam 정식 출시 전으로, Steamworks에서
-제공하는 테스트용 App ID(480)를 사용하고 있습니다.
-정식 출시 시 프로젝트 전용 App ID로 변경할 예정입니다.
+### 실행 시 주의사항
+
+- 게임 실행 전 Steam 클라이언트를 실행하고 로그인해야 합니다.
+- Steam은 온라인 모드로 연결되어 있어야 합니다.
+- Steam API 초기화 및 연결이 정상적으로 이루어지지 않을 경우 Create Room 버튼을 사용할 수 없습니다.
+- 본 게임은 Steam 기반 멀티플레이 전용 게임으로, 오프라인 및 싱글플레이 모드를 지원하지 않습니다.
+- 정상적인 게임 진행을 위해 서로 다른 Steam 계정 4개가 필요합니다.
+- 모든 플레이어는 동일한 버전의 게임을 실행해야 합니다.
+- 현재 Steam 테스트용 App ID(480)를 사용하고 있으며, 정식 출시 시 프로젝트 전용 App ID로 변경할 예정입니다.
 
 ## 10. 팀원 소개
 
 국민대학교 소프트웨어학부 게임 소프트웨어 2조
+
 김채현, 구자윤, 이준영, 권구형, 박지은
 
 ## 11. 에셋 및 라이선스
 
-프로젝트 개발 과정에서 외부 라이브러리, 무료 에셋, 자체 제작 리소스 및 생성형 AI를 활용하였습니다.
+프로젝트 개발 과정에서 외부 라이브러리, 무료 및 유료 에셋, 자체 제작 리소스와 생성형 AI를 활용하였습니다.
 
 ### 외부 라이브러리
 
 | 이름 | 비용 | 활용 목적 | 출처 |
 |---|---|---|---|
 | Mirror | 무료 | 멀티플레이 및 데이터 동기화 | [GitHub](https://github.com/MirrorNetworking/Mirror) |
-| Steamworks.NET | 무료 | Steam API 연동 | [GitHub](https://github.com/rlabrecque/Steamworks.NET) |
+| Steamworks.NET | 무료 | Steam API 연동 및 로비 관리 | [GitHub](https://github.com/rlabrecque/Steamworks.NET) |
 | FizzySteamworks | 무료 | Steam 기반 네트워크 Transport | [GitHub](https://github.com/Chykary/FizzySteamworks) |
 | TextMeshPro | 무료 | 게임 UI 텍스트 표현 | Unity Package |
 
 ### 외부 에셋
 
-| 에셋명 | 무료/유료 | 활용 목적 | 출처 및 라이선스 |
+| 에셋명 | 무료/유료 | 실제 적용 및 활용 내용 | 출처 |
 |---|---|---|---|
-| 메이플스토리 서체 | 무료 | 게임 UI 폰트 | 넥슨 공식 서체 배포 페이지 |
-| 캐릭터 에셋 | 확인 필요 | 캐릭터 모델 및 애니메이션 | 추가 기재 |
-| 사운드 에셋 | 확인 필요 | BGM 및 효과음 | 추가 기재 |
-| 맵 에셋 | 확인 필요 | 맵 구성 | 추가 기재 |
-| 아이템 에셋 | 확인 필요 | 아이템 모델 및 효과 | 추가 기재 |
+| Lowpoly Stickman Rigged | 무료 | 플레이어 캐릭터 3D 모델 | [CGTrader](https://www.cgtrader.com/free-3d-models/character/man/free-lowpoly-stickman-rigged-stickman-chibi) |
+| Fab Animation Asset | 무료 | 캐릭터의 기본 이동 애니메이션 | [Fab](https://www.fab.com/listings/6c1ce1a7-51a5-4ed7-ba6c-de49dc25363c) |
+| Horn Accessory | 무료 | 술래 캐릭터의 악마 뿔 장식 | [Sketchfab](https://sketchfab.com/3d-models/horn-accessory-4532c2f82f0d4760845c8fe4242e042c) |
+| Customizable Angel Halo | 무료 | 도망자 캐릭터의 천사 링 장식 | [Sketchfab](https://sketchfab.com/3d-models/customizable-angel-halo-27db099725114b5db09a33ba0f1302b2) |
+| Mixamo Animation | 무료 | 캐릭터 근접 공격 및 쓰러짐 애니메이션 | [Mixamo](https://www.mixamo.com/) |
+| Particle Pack Starter Assets | 무료 | 연막 아이템의 파티클 효과 | [Unity Asset Store](https://assetstore.unity.com/packages/vfx/particles/particle-pack-starter-assets-127325) |
+| Low Poly Prison Cage | 무료 | 도망자를 가두는 감옥의 3D 모델 | [Sketchfab](https://sketchfab.com/3d-models/low-poly-prison-cage-free-game-asset-133ab66f21de45f0848b2602e014a00f) |
+| Kubikos Cube World | 유료 (무료 배포 기간 중 확보) | 게임 맵 및 환경 오브젝트 구성 | [Fab](https://www.fab.com/listings/7bbf72cf-03bd-458f-9a74-1ab85bd1f2e5?lang=ko) |
+| 메이플스토리 서체 | 무료 | 게임 내 UI 및 안내 텍스트 표현 | 넥슨 공식 서체 배포 페이지 |
+
+※ Kubikos Cube World는 현재 유료 에셋이지만 무료 배포 기간에 확보하여 프로젝트에 활용하였습니다.
 
 ### 자체 제작 및 AI 활용 리소스
 
-| 리소스 | 제작 방식 | 활용 목적 |
+| 리소스 | 제작 방식 | 실제 적용 및 활용 내용 |
 |---|---|---|
-| 게임 로고 | ChatGPT 이미지 생성 및 가공 | 게임 타이틀 및 프로젝트 소개 |
-| UI 배경 | ChatGPT 이미지 생성 및 가공 | 메인 메뉴 및 게임 UI |
-| UI 버튼 | ChatGPT 이미지 생성 및 가공 | 사용자 인터페이스 |
+| 게임 로고 | ChatGPT 이미지 생성 및 가공 | 게임 타이틀 및 프로젝트 대표 이미지 |
+| UI 이미지 | 생성형 AI 활용 | 슬롯, 피격 효과 및 게임 UI 이미지 제작 |
+| UI 버튼 | ChatGPT 이미지 생성 및 가공 | 메뉴 및 게임 내 인터페이스 구성 |
+| 플레이 맵 이미지 | 생성형 AI 활용 | 게임 플레이용 맵 이미지 제작 |
+| 씬 배경 | 생성형 AI 활용 | 메인 메뉴 및 게임 씬 배경 이미지 제작 |
+| 아이템 모델 | 자체 제작 및 생성형 AI 활용 | 게임 내 아이템 3D 모델 제작 |
+| 오디오 | 자체 제작 및 생성형 AI 활용 | 게임 상황별 BGM 및 효과음 제작 |
+| 게임 UI | 자체 제작 및 생성형 AI 활용 | 게임 씬별 UI 구성 및 구현 |
 
-외부 에셋의 저작권은 각 원저작자에게 있으며, 각 에셋의 이용 조건 및 라이선스를 준수하여 사용합니다.
+### 저작권 및 에셋 이용 안내
+
+- 외부 라이브러리 및 에셋의 저작권은 각 원저작자에게 있습니다.
+- 외부 리소스는 각 제공처의 라이선스 및 이용 조건을 따릅니다.
+- 자체 제작 리소스와 생성형 AI를 활용한 리소스는 프로젝트의 기획 및 디자인에 맞게 제작하거나 가공하였습니다.
+- 외부 에셋의 이용 및 재배포는 해당 에셋의 라이선스에서 허용하는 범위를 따릅니다.
 
 ## 12. 테스트 및 품질 검증
 
