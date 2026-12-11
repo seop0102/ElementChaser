@@ -54,8 +54,8 @@ Element Chaser는 원소 기반의 맵과 슬롯 시스템을 활용한 1 vs 3 �
 
 ### 시연 영상
 
-- 전체 게임 플레이 영상: 추후 추가
-
+- 전체 게임 플레이 영상: [YouTube 게임 플레이 영상](https://www.youtube.com/watch?v=31ZcTo4QWwM)
+  
 ### 게임 스크린샷
 
 | 메인 메뉴 | 멀티플레이 로비 |
@@ -364,6 +364,7 @@ flowchart TD
 - **GitHub Repository:** [Element Chaser](https://github.com/seop0102/ElementChaser)
 - **팀 Notion:** [Element Chaser 프로젝트 Notion](https://app.notion.com/p/2026-2-_ElementChaser_-2-763dba1b9c0d823daf3801748bb0f5ea?source=copy_link)
 - **최종 프로젝트 보고서:** [프로젝트 최종 보고서](https://canva.link/vjpxr0ktp3dai6m)
+- **시연 영상:** [YouTube 게임 플레이 영상](https://www.youtube.com/watch?v=31ZcTo4QWwM)
 
 ## 16. 저작권 및 라이선스
 
