@@ -112,13 +112,21 @@ public class PlayerRoleSync : NetworkBehaviour
             HitEffectUI hitEffect =
                 FindFirstObjectByType<HitEffectUI>();
 
-            if (hitEffect != null)
+            ChaserUI chaserUI =
+                FindFirstObjectByType<ChaserUI>();
+
+            // 두 UI가 모두 준비될 때까지 대기
+            if (hitEffect != null && chaserUI != null)
             {
+                // 피격 UI: 술래 여부에 따른 피격 효과 제한
                 hitEffect.SetRoleUI(IsChaser);
+
+                // 술래 UI: 술래일 때만 상시 표시
+                chaserUI.SetChaserVisible(IsChaser);
 
                 Debug.Log(
                     $"[RoleUI] {name}: " +
-                    (IsChaser ? "악마 UI" : "천사 UI")
+                    (IsChaser ? "술래 UI 활성화" : "도망자 UI 활성화")
                 );
 
                 uiCoroutine = null;
@@ -177,6 +185,7 @@ public class PlayerRoleSync : NetworkBehaviour
 
         if (devilHorns != null)
             devilHorns.gameObject.SetActive(IsChaser);
+
         // 2. 술래 모델 크기
         if (characterModel != null)
         {

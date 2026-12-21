@@ -20,10 +20,11 @@ public class PlayerAttack : NetworkBehaviour
     [Header("공격 판정")]
     [SerializeField] private LayerMask obstacleMask;
 
-    private float nextAttackTime;
     private PlayerRoleSync playerRole;
     private PlayerAnimationSync animationSync;
     private PlayerHealth playerHealth;
+    private float nextAttackTime;       // 서버 공격 쿨타임
+    private float localNextAttackTime;  // 로컬 애니메이션 쿨타임
 
     private void Awake()
     {
@@ -56,12 +57,18 @@ public class PlayerAttack : NetworkBehaviour
             GameStateManager.Instance.CurrentPhase != GamePhase.Playing)
             return;
 
-        
-        // 내 화면에서는 즉시 공격 애니메이션 재생
+        if (Time.time < localNextAttackTime)
+            return;
+
+        // 로컬 쿨타임 시작
+        localNextAttackTime = Time.time + attackCooldown;
+
+        // 즉시 공격 애니메이션 재생
         animationSync?.PlayAttackAnimation();
 
-        // 실제 공격 판정은 서버에 요청
+        // 서버에 공격 요청
         CmdAttack();
+
 
     }
 

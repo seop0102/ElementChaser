@@ -1994,6 +1994,7 @@ GameObject:
   - component: {fileID: 7106456563407676521}
   - component: {fileID: 3613723511158291610}
   - component: {fileID: 3884150630145120716}
+  - component: {fileID: 7198825591710400326}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -2258,7 +2259,7 @@ MonoBehaviour:
   syncInterval: 0
   attackRange: 4
   attackAngle: 110
-  attackCooldown: 0.5
+  attackCooldown: 1
   attackDamage: 1
   attackAudioSource: {fileID: 8564541719723139734}
   attackSound: {fileID: 8300000, guid: b6bd235a129dc9142aafeb9cb8d765ff, type: 3}
@@ -2698,6 +2699,24 @@ MonoBehaviour:
   syncMode: 0
   syncInterval: 0
   fallDeathY: -20
+--- !u!114 &7198825591710400326
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7007396128862476477}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b662aa40ce36c0c40bbe8c32b5795d4c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::LocalVisualHider
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  angelHalo: {fileID: 2546237692721867965}
+  devilHorns: {fileID: 4382930475198585469}
+  faceRenderer: {fileID: 835132729128899456}
 --- !u!1 &7081482911517571264
 GameObject:
   m_ObjectHideFlags: 0

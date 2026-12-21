@@ -5,10 +5,9 @@ using UnityEngine.UI;
 
 public class HitEffectUI : MonoBehaviour
 {
-    [Header("UI 이미지")]
+    [Header("피격 UI")]
     [SerializeField] private Image hitImage;
     [SerializeField] private Sprite angelSprite;
-    [SerializeField] private Sprite devilSprite;
 
     [Header("피격 효과")]
     [SerializeField] private float flashDuration = 0.3f;
@@ -17,21 +16,21 @@ public class HitEffectUI : MonoBehaviour
     private bool isChaser = false;
     private bool isDeathEffectActive = false;
 
-
     private void Awake()
     {
         if (hitImage == null)
             hitImage = GetComponent<Image>();
 
+        if (hitImage != null)
+            hitImage.sprite = angelSprite;
+
         SetAlpha(0f);
     }
 
+    // 술래 여부는 피격 효과 제한에만 사용
     public void SetRoleUI(bool chaser)
     {
         isChaser = chaser;
-
-        if (hitImage == null)
-            return;
 
         if (flashCoroutine != null)
         {
@@ -39,17 +38,15 @@ public class HitEffectUI : MonoBehaviour
             flashCoroutine = null;
         }
 
-        hitImage.sprite = isChaser
-            ? devilSprite
-            : angelSprite;
+        if (hitImage != null)
+            hitImage.sprite = angelSprite;
 
-        // 술래는 상시 표시, 천사는 피격 시에만 표시
-        SetAlpha(isChaser ? 1f : 0f);
+        SetAlpha(0f);
     }
 
+    // 도망자 피격 효과
     public void Flash()
     {
-        // 술래는 상시 표시이므로 피격 효과 생략
         if (isChaser || isDeathEffectActive || hitImage == null)
             return;
 
@@ -90,30 +87,30 @@ public class HitEffectUI : MonoBehaviour
         color.a = alpha;
         hitImage.color = color;
     }
-       // 사망 시 천사 구름 UI를 계속 표시
-public void ShowDeathEffect()
-{
-    isDeathEffectActive = true;
-    if (hitImage == null || isChaser)
-        return;
 
-    if (flashCoroutine != null)
+    // 사망 시 천사 효과 상시 표시
+    public void ShowDeathEffect()
     {
-        StopCoroutine(flashCoroutine);
-        flashCoroutine = null;
+        isDeathEffectActive = true;
+
+        if (hitImage == null || isChaser)
+            return;
+
+        if (flashCoroutine != null)
+        {
+            StopCoroutine(flashCoroutine);
+            flashCoroutine = null;
+        }
+
+        hitImage.sprite = angelSprite;
+        SetAlpha(1f);
     }
 
-    hitImage.sprite = angelSprite;
-    SetAlpha(1f);
+    // 사망 효과 초기화
+    public void HideDeathEffect()
+    {
+        isDeathEffectActive = false;
+        SetAlpha(0f);
+    }
 }
 
-// 사망 효과 초기화
-public void HideDeathEffect()
-{
-    isDeathEffectActive = false;
-    if (hitImage == null)
-        return;
-
-    SetAlpha(isChaser ? 1f : 0f);
-}
-}
