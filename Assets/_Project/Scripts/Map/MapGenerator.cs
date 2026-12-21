@@ -255,49 +255,6 @@ public class MapGenerator : MonoBehaviour
         return enhancedTiles[enhancedIndex];
         }
 
-    void SetSpawnPoints(MapShape selectedShape)
-    {
-        GameObject spawnParent = GameObject.Find("SpawnPoints");
-
-        if (spawnParent == null)
-        {
-            Debug.LogError("SpawnPoints 오브젝트를 찾을 수 없습니다.");
-            return;
-        }
-
-        Transform[] spawnPoints = new Transform[4];
-
-        for (int i = 0; i < 4; i++)
-        {
-            spawnPoints[i] = spawnParent.transform.Find(
-                "SpawnPoint0" + (i + 1)
-            );
-
-            if (spawnPoints[i] == null)
-            {
-                Debug.LogError(
-                    "SpawnPoint0" + (i + 1) + "을 찾을 수 없습니다."
-                );
-                return;
-            }
-        }
-
-        switch (selectedShape)
-        {
-            case MapShape.Square:
-                SetSquareSpawnPoints(spawnPoints);
-                break;
-
-            case MapShape.Triangle:
-                SetTriangleSpawnPoints(spawnPoints);
-                break;
-
-            case MapShape.Circle:
-                SetCircleSpawnPoints(spawnPoints);
-                break;
-        }
-    }
-
     // 정사각형: 네 모서리
     void SetSquareSpawnPoints(Transform[] points)
     {
@@ -330,7 +287,96 @@ public class MapGenerator : MonoBehaviour
         SetPosition(points[3], -radius, 0);
     }
 
-    // 실제 위치 변경 (기존 Y 높이 유지)
+    
+    void SetSpawnPoints(MapShape selectedShape)
+    {
+        GameObject spawnParent = GameObject.Find("SpawnPoints");
+
+        if (spawnParent == null)
+        {
+            Debug.LogError("SpawnPoints 오브젝트를 찾을 수 없습니다.");
+            return;
+        }
+
+        Transform[] spawnPoints = new Transform[4];
+
+        for (int i = 0; i < 4; i++)
+        {
+            spawnPoints[i] = spawnParent.transform.Find(
+                "SpawnPoint0" + (i + 1)
+            );
+
+            if (spawnPoints[i] == null)
+            {
+                Debug.LogError(
+                    "SpawnPoint0" + (i + 1) + "을 찾을 수 없습니다."
+                );
+                return;
+            }
+        }
+
+        // 기존 스폰 위치 설정 유지
+        switch (selectedShape)
+        {
+            case MapShape.Square:
+                SetSquareSpawnPoints(spawnPoints);
+                break;
+
+            case MapShape.Triangle:
+                SetTriangleSpawnPoints(spawnPoints);
+                break;
+
+            case MapShape.Circle:
+                SetCircleSpawnPoints(spawnPoints);
+                break;
+        }
+
+        // 맵 형태별 중심 계산
+        Vector3 mapCenter;
+
+        switch (selectedShape)
+        {
+            case MapShape.Square:
+                mapCenter = new Vector3(
+                    (width - 1) * tileSize * 0.5f,
+                    0f,
+                    (height - 1) * tileSize * 0.5f
+                );
+                break;
+
+            case MapShape.Triangle:
+                mapCenter = new Vector3(
+                    0f,
+                    0f,
+                    (triangleRows - 1) * tileSize / 3f
+                );
+                break;
+
+            case MapShape.Circle:
+            default:
+                mapCenter = Vector3.zero;
+                break;
+        }
+
+        // 각 스폰 포인트가 맵 중심을 바라보도록 설정
+        foreach (Transform point in spawnPoints)
+        {
+            Vector3 direction = mapCenter - point.position;
+            direction.y = 0f;
+
+            // 중심과 같은 위치에 있는 경우 회전 유지
+            if (direction.sqrMagnitude > 0.001f)
+            {
+                point.rotation = Quaternion.LookRotation(
+                    direction,
+                    Vector3.up
+                );
+            }
+        }
+    }
+
+
+    // 스폰 위치 설정 (기존 Y 높이 유지)
     void SetPosition(Transform point, float x, float z)
     {
         Vector3 position = point.position;
@@ -340,6 +386,8 @@ public class MapGenerator : MonoBehaviour
 
         point.position = position;
     }
+
+
 
     public void SetBackground(MapShape shape)
     {
